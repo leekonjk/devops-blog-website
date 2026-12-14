@@ -58,7 +58,7 @@ metadata:
   name: blog-frontend
   namespace: devforge
 spec:
-  type: LoadBalancer
+  type: ClusterIP
   selector:
     app: blog-frontend
   ports:

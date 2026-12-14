@@ -1,15 +1,16 @@
 pipeline {
   agent any
 
-  environment {
-    COMPOSE_PROJECT_NAME = 'devforge-blog'
-    REGISTRY             = 'ghcr.io'
-    IMAGE_PREFIX         = "${env.REGISTRY}/your-github-user/blog"
-  }
-
   options {
     disableConcurrentBuilds()
     timestamps()
+  }
+
+  environment {
+    COMPOSE_PROJECT_NAME = "devforge-test-${BUILD_NUMBER}"
+    REGISTRY             = 'ghcr.io'
+    IMAGE_REPO           = "${env.REGISTRY}/${env.GHCR_OWNER ?: 'your-github-user'}/blog"
+    IMAGE_TAG            = "${env.GIT_COMMIT ? env.GIT_COMMIT.take(7) : 'latest'}"
   }
 
   stages {
@@ -19,7 +20,7 @@ pipeline {
       }
     }
 
-    stage('Verify Backend & Frontend') {
+    stage('Verify Tier 1 & Tier 2') {
       steps {
         sh '''
           cd backend && npm ci
@@ -29,39 +30,119 @@ pipeline {
       }
     }
 
-    stage('Docker Build') {
+    stage('Security: SonarQube SAST') {
+      when {
+        expression { fileExists('sonar-project.properties') && (env.SONAR_HOST_URL ?: '') != '' }
+      }
+      steps {
+        withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+          sh '''
+            if command -v sonar-scanner >/dev/null 2>&1; then
+              sonar-scanner -Dsonar.host.url="${SONAR_HOST_URL}" -Dsonar.token="${SONAR_TOKEN}"
+            else
+              docker run --rm --network host \
+                -e SONAR_HOST_URL="${SONAR_HOST_URL}" \
+                -e SONAR_TOKEN="${SONAR_TOKEN}" \
+                -v "${WORKSPACE}:/usr/src" \
+                sonarsource/sonar-scanner-cli
+            fi
+          '''
+        }
+      }
+    }
+
+    stage('Security: Trivy FS Scan') {
       steps {
         sh '''
-          docker compose build --parallel database backend frontend
+          if command -v trivy >/dev/null 2>&1; then
+            trivy fs --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 0 .
+          else
+            echo "trivy binary not installed on agent; skipping FS scan"
+          fi
         '''
       }
     }
 
-    stage('Push Images (Optional)') {
+    stage('Security: VirusTotal Hash Verification') {
+      steps {
+        sh 'node scripts/virustotal-scan.mjs'
+      }
+    }
+
+    stage('Build Docker Images') {
+      steps {
+        sh '''
+          docker build -t "${IMAGE_REPO}-database:${IMAGE_TAG}" ./database
+          docker build -t "${IMAGE_REPO}-backend:${IMAGE_TAG}"  ./backend
+          docker build -t "${IMAGE_REPO}-frontend:${IMAGE_TAG}" ./frontend
+        '''
+      }
+    }
+
+    stage('Security: Trivy Image Scan') {
+      steps {
+        sh '''
+          if command -v trivy >/dev/null 2>&1; then
+            trivy image --severity CRITICAL --exit-code 1 "${IMAGE_REPO}-backend:${IMAGE_TAG}"
+            trivy image --severity CRITICAL --exit-code 1 "${IMAGE_REPO}-frontend:${IMAGE_TAG}"
+          fi
+        '''
+      }
+    }
+
+    stage('E2E Test: Selenium & Ephemeral 3-Tier Stack') {
+      steps {
+        sh '''
+          docker compose -p "${COMPOSE_PROJECT_NAME}" -f docker-compose.test.yml up -d --build
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:14321/healthz?ready=1 >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          BASE_URL="http://frontend-test:4321" SELENIUM_URL="http://127.0.0.1:14444/wd/hub" \
+            node tests/e2e/selenium-smoke.mjs
+        '''
+      }
+      post {
+        always {
+          sh 'docker compose -p "${COMPOSE_PROJECT_NAME}" -f docker-compose.test.yml down -v || true'
+        }
+      }
+    }
+
+    stage('Push Images to Registry') {
       when {
         branch 'main'
         expression { env.DOCKER_PUSH == 'true' }
       }
       steps {
-        sh '''
-          docker tag blog-database:latest "${IMAGE_PREFIX}-database:${GIT_COMMIT}"
-          docker tag blog-backend:latest "${IMAGE_PREFIX}-backend:${GIT_COMMIT}"
-          docker tag blog-frontend:latest "${IMAGE_PREFIX}-frontend:${GIT_COMMIT}"
-          docker push "${IMAGE_PREFIX}-database:${GIT_COMMIT}"
-          docker push "${IMAGE_PREFIX}-backend:${GIT_COMMIT}"
-          docker push "${IMAGE_PREFIX}-frontend:${GIT_COMMIT}"
-        '''
+        withCredentials([usernamePassword(credentialsId: 'registry-creds', usernameVariable: 'REG_USER', passwordVariable: 'REG_PASS')]) {
+          sh '''
+            echo "$REG_PASS" | docker login "${REGISTRY}" -u "$REG_USER" --password-stdin
+            for tier in database backend frontend; do
+              docker tag "${IMAGE_REPO}-${tier}:${IMAGE_TAG}" "${IMAGE_REPO}-${tier}:latest"
+              docker push "${IMAGE_REPO}-${tier}:${IMAGE_TAG}"
+              docker push "${IMAGE_REPO}-${tier}:latest"
+            done
+          '''
+        }
       }
     }
 
-    stage('Deploy Stack') {
+    stage('Deploy to Kubernetes Cluster') {
       when {
         branch 'main'
+        expression { env.K8S_DEPLOY == 'true' }
       }
       steps {
         sh '''
-          docker compose --profile proxy up -d --remove-orphans
-          docker compose ps
+          kubectl apply -k devops/k8s/
+          kubectl -n devforge set image deployment/blog-backend  backend="${IMAGE_REPO}-backend:${IMAGE_TAG}"
+          kubectl -n devforge set image deployment/blog-frontend frontend="${IMAGE_REPO}-frontend:${IMAGE_TAG}"
+          kubectl -n devforge rollout status deployment/blog-backend  --timeout=120s
+          kubectl -n devforge rollout status deployment/blog-frontend --timeout=120s
+          kubectl -n devforge get pods -o wide
         '''
       }
     }
@@ -69,10 +150,10 @@ pipeline {
 
   post {
     success {
-      echo 'Pipeline succeeded: 3-tier stack verified and updated.'
+      echo "Pipeline succeeded for build tag ${IMAGE_TAG}."
     }
     failure {
-      echo 'Pipeline failed: inspect build/deploy stage logs.'
+      echo 'Pipeline failed — check SonarQube, Trivy, Selenium, or Kubernetes rollout logs.'
     }
   }
 }

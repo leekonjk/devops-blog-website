@@ -66,6 +66,16 @@ const httpMetrics = {
   durationMsCount: 0,
 };
 
+function logStructured(level, event, fields = {}) {
+  console.log(JSON.stringify({
+    ts: new Date().toISOString(),
+    tier: 'backend',
+    level,
+    event,
+    ...fields,
+  }));
+}
+
 function recordHttpMetric(statusCode, durationMs) {
   const bucket = `${Math.floor(statusCode / 100)}xx`;
   if (Object.hasOwn(httpMetrics.requestsByClass, bucket)) {
@@ -640,7 +650,17 @@ const server = http.createServer(async (req, res) => {
   res.once('finish', () => {
     if (skipMetric) return;
     const elapsedMs = Number(process.hrtime.bigint() - reqStartNs) / 1e6;
-    recordHttpMetric(res.statusCode || 200, elapsedMs);
+    const code = res.statusCode || 200;
+    recordHttpMetric(code, elapsedMs);
+    if (!String(req.url || '').startsWith('/api/health') || code >= 400) {
+      logStructured(code >= 500 ? 'error' : code >= 400 ? 'warn' : 'info', 'http_request', {
+        method: req.method,
+        path: String(req.url || '/').split('?')[0],
+        status: code,
+        durationMs: Number(elapsedMs.toFixed(2)),
+        ip: getClientIp(req),
+      });
+    }
   });
 
   try {
@@ -705,12 +725,12 @@ server.keepAliveTimeout = 5_000;
 
 let pollTimer = null;
 server.listen(PORT, HOST, () => {
-  console.log(`Tier 2 Backend listening on http://localhost:${PORT} (bound ${HOST}:${PORT}, DB: ${dbInfo.driver}, Auth: Better Auth + JWT)`);
+  logStructured('info', 'server_started', { port: PORT, host: HOST, db: dbInfo.driver, auth: 'better-auth+jwt' });
   if (POLL_MINUTES > 0) {
     pollTimer = setInterval(() => {
-      checkSources().catch((err) => console.error('RSS poll error:', err));
+      checkSources().catch((err) => logStructured('error', 'rss_poll_error', { error: err?.message }));
     }, POLL_MINUTES * 60 * 1000);
-    console.log(`Auto-polling RSS sources every ${POLL_MINUTES} minute(s).`);
+    logStructured('info', 'rss_poll_enabled', { intervalMinutes: POLL_MINUTES });
   }
 });
 

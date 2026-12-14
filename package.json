@@ -12,6 +12,9 @@
     "dev:frontend": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",
     "check": "npm --prefix frontend run check",
+    "test:e2e": "node tests/e2e/selenium-smoke.mjs",
+    "test:load": "node tests/load/bot-stress.mjs",
+    "scan:vt": "node scripts/virustotal-scan.mjs",
     "install:all": "npm --prefix backend install && npm --prefix frontend install"
   }
 }

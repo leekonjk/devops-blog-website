@@ -52,6 +52,25 @@ jobs:
         working-directory: frontend
         run: npm run build && test -f dist/server/entry.mjs
 
+      - name: Run HTTP security & SSR smoke check + VirusTotal manifest
+        run: |
+          PORT=4322 HOST=127.0.0.1 node backend/src/server.mjs &
+          B_PID=$!
+          PORT=4321 HOST=127.0.0.1 BACKEND_URL=http://127.0.0.1:4322 node frontend/dist/server/entry.mjs &
+          F_PID=$!
+          trap "kill $B_PID $F_PID || true" EXIT
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:4321/healthz?ready=1 && break || sleep 1; done
+          node tests/e2e/selenium-smoke.mjs --http-only
+          node scripts/virustotal-scan.mjs
+
+      - name: Trivy filesystem security & secret scan
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+
   docker:
     name: Build & Push Docker Images
     needs: verify

@@ -1,0 +1,4 @@
+aws_region           = "us-east-1"
+key_name             = "your-ec2-keypair-name"
+ansible_ssh_key_path = "~/.ssh/your-ec2-keypair.pem"
+admin_cidr_blocks    = ["0.0.0.0/0"] # Replace with ["YOUR_PUBLIC_IP/32"] before demo!

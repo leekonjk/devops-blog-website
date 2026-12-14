@@ -1,0 +1,62 @@
+services:
+  database-test:
+    build:
+      context: ./database
+    environment:
+      POSTGRES_USER: testuser
+      POSTGRES_PASSWORD: testpassword
+      POSTGRES_DB: testblogdb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U testuser -d testblogdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend-test:
+    build:
+      context: ./backend
+    depends_on:
+      database-test:
+        condition: service_healthy
+    environment:
+      PORT: 4322
+      NODE_ENV: production
+      DATABASE_URL: postgres://testuser:testpassword@database-test:5432/testblogdb
+      BETTER_AUTH_SECRET: ci-test-auth-secret-32-chars-minimum-len
+      JWT_SECRET: ci-test-jwt-secret-32-chars-minimum-len
+      N8N_WEBHOOK_SECRET: ci-test-webhook-secret
+      SITE_URL: http://frontend-test:4321
+      PUBLIC_SITE_URL: http://frontend-test:4321
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4322/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  frontend-test:
+    build:
+      context: ./frontend
+    depends_on:
+      backend-test:
+        condition: service_healthy
+    environment:
+      PORT: 4321
+      HOST: 0.0.0.0
+      BACKEND_URL: http://backend-test:4322
+      SITE_URL: http://frontend-test:4321
+    ports:
+      - "14321:4321"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4321/healthz?ready=1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  selenium:
+    image: selenium/standalone-chrome:131.0
+    shm_size: "1gb"
+    depends_on:
+      frontend-test:
+        condition: service_healthy
+    ports:
+      - "14444:4444"

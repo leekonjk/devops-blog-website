@@ -1,29 +1,65 @@
 variable "aws_region" {
-  description = "AWS region for the EC2 host"
+  description = "AWS region for the 4-node DevOps cluster"
   type        = string
   default     = "us-east-1"
 }
 
 variable "project_name" {
-  description = "Resource prefix"
+  description = "Resource name prefix"
   type        = string
   default     = "devforge-blog"
 }
 
-variable "instance_type" {
-  description = "EC2 instance size (t2.micro / t3.micro fits Free Tier 3-tier memory limits)"
+variable "vpc_cidr" {
+  description = "Isolated VPC CIDR"
   type        = string
-  default     = "t3.micro"
+  default     = "10.42.0.0/16"
+}
+
+variable "public_subnet_cidr" {
+  description = "Public subnet CIDR"
+  type        = string
+  default     = "10.42.1.0/24"
 }
 
 variable "key_name" {
-  description = "Existing AWS EC2 key pair name for SSH + Ansible"
+  description = "AWS EC2 key pair name for SSH & Ansible"
   type        = string
   default     = ""
 }
 
-variable "ssh_cidr_blocks" {
-  description = "CIDR allowed for SSH port 22 (replace with your public IP /32)"
+variable "ansible_ssh_key_path" {
+  description = "Local SSH private key path written into generated Ansible inventory.ini"
+  type        = string
+  default     = "~/.ssh/id_ed25519"
+}
+
+variable "admin_cidr_blocks" {
+  description = "CIDRs allowed for SSH/Jenkins/SonarQube/Grafana (restrict to YOUR_IP/32 in production)"
   type        = list(string)
   default     = ["0.0.0.0/0"]
+}
+
+variable "ci_instance_type" {
+  description = "EC2 #1 (Jenkins + SonarQube + Docker + Trivy + Selenium needs ~4GB RAM)"
+  type        = string
+  default     = "t3.medium"
+}
+
+variable "k8s_master_type" {
+  description = "EC2 #2 (K3s Master + NGINX Ingress Load Balancer)"
+  type        = string
+  default     = "t3.small"
+}
+
+variable "k8s_worker_type" {
+  description = "EC2 #3 (K3s Worker Pod replica node)"
+  type        = string
+  default     = "t3.small"
+}
+
+variable "observability_type" {
+  description = "EC2 #4 (Prometheus + Grafana + Logstash + optional Datadog)"
+  type        = string
+  default     = "t3.small"
 }

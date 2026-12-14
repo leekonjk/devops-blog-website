@@ -6,5 +6,8 @@ resources:
   - 02-database.yaml
   - 03-backend.yaml
   - 04-frontend.yaml
+  - 05-ingress.yaml
+  - 06-networkpolicy.yaml
+  - 07-hpa.yaml
 # Before running `kubectl apply -k devops/k8s/`, copy 01-config.example.yaml -> 01-secrets.yaml
 # and apply it (or create `blog-config` & `blog-secrets` out-of-band) and update GHCR image names.

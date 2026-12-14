@@ -6,11 +6,19 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
+    local = {
+      source  = "hashicorp/local"
+      version = "~> 2.5"
+    }
   }
 }
 
 provider "aws" {
   region = var.aws_region
+}
+
+data "aws_availability_zones" "available" {
+  state = "available"
 }
 
 data "aws_ami" "ubuntu" {
@@ -28,36 +36,92 @@ data "aws_ami" "ubuntu" {
   }
 }
 
-resource "aws_security_group" "blog_ec2" {
-  name_prefix = "${var.project_name}-sg-"
-  description = "Security group for 3-tier Docker blog (HTTP/HTTPS public, SSH restricted)"
+# --- Isolated Project VPC ---
+
+resource "aws_vpc" "main" {
+  cidr_block           = var.vpc_cidr
+  enable_dns_hostnames = true
+  enable_dns_support   = true
+
+  tags = {
+    Name    = "${var.project_name}-vpc"
+    Project = var.project_name
+    Managed = "terraform"
+  }
+}
+
+resource "aws_internet_gateway" "gw" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name    = "${var.project_name}-igw"
+    Project = var.project_name
+  }
+}
+
+resource "aws_subnet" "public" {
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = var.public_subnet_cidr
+  availability_zone       = data.aws_availability_zones.available.names[0]
+  map_public_ip_on_launch = true
+
+  tags = {
+    Name    = "${var.project_name}-public-subnet"
+    Project = var.project_name
+  }
+}
+
+resource "aws_route_table" "public" {
+  vpc_id = aws_vpc.main.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.gw.id
+  }
+
+  tags = {
+    Name    = "${var.project_name}-public-rt"
+    Project = var.project_name
+  }
+}
+
+resource "aws_route_table_association" "public" {
+  subnet_id      = aws_subnet.public.id
+  route_table_id = aws_route_table.public.id
+}
+
+# --- Role-Based Security Groups ---
+
+resource "aws_security_group" "ci_security" {
+  name_prefix = "${var.project_name}-ci-sg-"
+  description = "EC2 #1: Jenkins, SonarQube, Docker, Trivy, Selenium"
+  vpc_id      = aws_vpc.main.id
 
   ingress {
-    description = "SSH access"
+    description = "SSH from admin"
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = var.ssh_cidr_blocks
+    cidr_blocks = var.admin_cidr_blocks
   }
 
   ingress {
-    description = "HTTP (Nginx reverse proxy)"
-    from_port   = 80
-    to_port     = 80
+    description = "Jenkins UI & GitHub Webhook"
+    from_port   = 8080
+    to_port     = 8080
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = var.admin_cidr_blocks
   }
 
   ingress {
-    description = "HTTPS (TLS)"
-    from_port   = 443
-    to_port     = 443
+    description = "SonarQube Web UI"
+    from_port   = 9000
+    to_port     = 9000
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = var.admin_cidr_blocks
   }
 
   egress {
-    description = "Outbound internet (OS updates, RSS feeds, IndexNow)"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
@@ -65,20 +129,166 @@ resource "aws_security_group" "blog_ec2" {
   }
 
   tags = {
+    Name    = "${var.project_name}-ci-sg"
     Project = var.project_name
-    Managed = "terraform"
   }
 }
 
-resource "aws_instance" "blog_host" {
+resource "aws_security_group" "k8s_nodes" {
+  name_prefix = "${var.project_name}-k8s-sg-"
+  description = "EC2 #2 & #3: K3s Master + Worker + NGINX Ingress Load Balancer"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description = "SSH from admin"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = var.admin_cidr_blocks
+  }
+
+  ingress {
+    description = "Public HTTP to K8s Ingress Load Balancer"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    description = "Public HTTPS to K8s Ingress Load Balancer"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    description = "K8s API server from admin & Jenkins CI node"
+    from_port   = 6443
+    to_port     = 6443
+    protocol    = "tcp"
+    cidr_blocks = concat(var.admin_cidr_blocks, [var.vpc_cidr])
+  }
+
+  ingress {
+    description = "All intra-cluster & VPC monitoring traffic between K3s nodes / Prometheus"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = [var.vpc_cidr]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name    = "${var.project_name}-k8s-sg"
+    Project = var.project_name
+  }
+}
+
+resource "aws_security_group" "observability" {
+  name_prefix = "${var.project_name}-obs-sg-"
+  description = "EC2 #4: Prometheus, Grafana, Logstash, Datadog"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description = "SSH from admin"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = var.admin_cidr_blocks
+  }
+
+  ingress {
+    description = "Grafana UI"
+    from_port   = 3000
+    to_port     = 3000
+    protocol    = "tcp"
+    cidr_blocks = var.admin_cidr_blocks
+  }
+
+  ingress {
+    description = "Prometheus UI"
+    from_port   = 9090
+    to_port     = 9090
+    protocol    = "tcp"
+    cidr_blocks = var.admin_cidr_blocks
+  }
+
+  ingress {
+    description = "Logstash Beats (5044) & TCP JSON (5000) from cluster/CI VPC"
+    from_port   = 5000
+    to_port     = 5044
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name    = "${var.project_name}-obs-sg"
+    Project = var.project_name
+  }
+}
+
+# --- 4-Server Fleet (Uniform Map) ---
+
+locals {
+  nodes = {
+    ci_server = {
+      name          = "${var.project_name}-01-ci-security"
+      role          = "ci_server"
+      instance_type = var.ci_instance_type
+      volume_gb     = 24
+      sg_id         = aws_security_group.ci_security.id
+    }
+    k8s_master = {
+      name          = "${var.project_name}-02-k8s-master"
+      role          = "k8s_master"
+      instance_type = var.k8s_master_type
+      volume_gb     = 16
+      sg_id         = aws_security_group.k8s_nodes.id
+    }
+    k8s_worker = {
+      name          = "${var.project_name}-03-k8s-worker"
+      role          = "k8s_worker"
+      instance_type = var.k8s_worker_type
+      volume_gb     = 16
+      sg_id         = aws_security_group.k8s_nodes.id
+    }
+    observability = {
+      name          = "${var.project_name}-04-monitoring-logs"
+      role          = "observability"
+      instance_type = var.observability_type
+      volume_gb     = 20
+      sg_id         = aws_security_group.observability.id
+    }
+  }
+}
+
+resource "aws_instance" "fleet" {
+  for_each = local.nodes
+
   ami                         = data.aws_ami.ubuntu.id
-  instance_type               = var.instance_type
+  instance_type               = each.value.instance_type
   key_name                    = var.key_name != "" ? var.key_name : null
-  vpc_security_group_ids      = [aws_security_group.blog_ec2.id]
+  subnet_id                   = aws_subnet.public.id
+  vpc_security_group_ids      = [each.value.sg_id]
   associate_public_ip_address = true
 
   root_block_device {
-    volume_size = 16
+    volume_size = each.value.volume_gb
     volume_type = "gp3"
     encrypted   = true
   }
@@ -90,17 +300,44 @@ resource "aws_instance" "blog_host" {
   user_data = <<-EOF
     #!/usr/bin/env bash
     set -euo pipefail
+    hostnamectl set-hostname "${each.value.name}"
     apt-get update -y
-    apt-get install -y ca-certificates curl git ufw
-    curl -fsSL https://get.docker.com | sh
-    usermod -aG docker ubuntu || true
-    mkdir -p /opt/devforge-blog
-    chown -R ubuntu:ubuntu /opt/devforge-blog
+    apt-get install -y python3 ca-certificates curl git
   EOF
 
   tags = {
-    Name    = "${var.project_name}-host"
+    Name    = each.value.name
+    Role    = each.value.role
     Project = var.project_name
     Managed = "terraform"
   }
+}
+
+# --- Auto-Generate Ansible Inventory & Private Scrape Targets ---
+
+resource "local_file" "ansible_inventory" {
+  filename        = "${path.module}/../ansible/inventory.ini"
+  file_permission = "0644"
+  content = <<-EOT
+    [ci_server]
+    ci-node ansible_host=${aws_instance.fleet["ci_server"].public_ip} private_ip=${aws_instance.fleet["ci_server"].private_ip}
+
+    [k8s_master]
+    k8s-master ansible_host=${aws_instance.fleet["k8s_master"].public_ip} private_ip=${aws_instance.fleet["k8s_master"].private_ip}
+
+    [k8s_worker]
+    k8s-worker-1 ansible_host=${aws_instance.fleet["k8s_worker"].public_ip} private_ip=${aws_instance.fleet["k8s_worker"].private_ip}
+
+    [observability]
+    obs-node ansible_host=${aws_instance.fleet["observability"].public_ip} private_ip=${aws_instance.fleet["observability"].private_ip}
+
+    [k8s_cluster:children]
+    k8s_master
+    k8s_worker
+
+    [all:vars]
+    ansible_user=ubuntu
+    ansible_ssh_private_key_file=${var.ansible_ssh_key_path}
+    ansible_python_interpreter=/usr/bin/python3
+  EOT
 }

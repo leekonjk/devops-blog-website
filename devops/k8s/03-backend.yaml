@@ -69,3 +69,19 @@ spec:
     - port: 4322
       targetPort: 4322
       name: http
+---
+# Internal VPC-only NodePort so EC2 #4 Prometheus scrapes Tier-2 /metrics across K3s nodes
+apiVersion: v1
+kind: Service
+metadata:
+  name: blog-backend-metrics
+  namespace: devforge
+spec:
+  type: NodePort
+  selector:
+    app: blog-backend
+  ports:
+    - port: 4322
+      targetPort: 4322
+      nodePort: 30432
+      name: metrics
