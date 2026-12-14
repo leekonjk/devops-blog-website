@@ -1,0 +1,268 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import '../styles/article.css';
+import AffiliateBanner from '../components/AffiliateBanner.astro';
+import TableOfContents from '../components/TableOfContents.astro';
+import AdSlot from '../components/AdSlot.astro';
+import NewsletterBox from '../components/NewsletterBox.astro';
+import RelatedPosts from '../components/RelatedPosts.astro';
+import { AUTHOR_NAME, AUTHOR_ROLE, CATEGORIES, GITHUB_URL, SITE_TITLE } from '../consts';
+import { formatDate, slugifyTag, type BlogPost } from '../lib/api';
+import type { MarkdownHeading } from '../lib/markdown';
+
+interface Props {
+  post: BlogPost;
+  headings: MarkdownHeading[];
+  readingTime: number;
+  relatedPosts: BlogPost[];
+}
+
+const { post, headings, readingTime, relatedPosts } = Astro.props;
+const {
+  title,
+  description,
+  pubDate,
+  updatedDate,
+  category,
+  tags,
+  heroImage,
+  hasAffiliateLinks,
+} = post.data;
+
+const canonicalURL = new URL(Astro.url.pathname, Astro.site).toString();
+const siteRoot = new URL('/', Astro.site).toString();
+const aboutURL = new URL('/about/', Astro.site).toString();
+const categoryURL = new URL(`/category/${category}/`, Astro.site).toString();
+const imageURL = new URL(heroImage ?? '/og-default.png', Astro.site).toString();
+const categoryInfo = CATEGORIES[category];
+const wordCount = post.data.wordCount || (post.body ? post.body.trim().split(/\s+/).filter(Boolean).length : 0);
+
+const seoTitle =
+  title.length + SITE_TITLE.length + 3 <= 65 ? `${title} | ${SITE_TITLE}` : title;
+
+const techArticleJsonLd: Record<string, unknown> = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: title,
+  description: description || title,
+  inLanguage: 'en',
+  timeRequired: `PT${readingTime}M`,
+  isAccessibleForFree: true,
+  articleSection: categoryInfo.label,
+  wordCount,
+  datePublished: pubDate.toISOString(),
+  dateModified: (updatedDate ?? pubDate).toISOString(),
+  image: imageURL,
+  author: {
+    '@type': 'Person',
+    name: AUTHOR_NAME,
+    jobTitle: AUTHOR_ROLE,
+    url: aboutURL,
+    sameAs: [GITHUB_URL],
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: SITE_TITLE,
+    url: siteRoot,
+  },
+  mainEntityOfPage: {
+    '@type': 'WebPage',
+    '@id': canonicalURL,
+  },
+  keywords: tags.join(', '),
+};
+
+const breadcrumbJsonLd: Record<string, unknown> = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: 'Home',
+      item: siteRoot,
+    },
+    {
+      '@type': 'ListItem',
+      position: 2,
+      name: categoryInfo.label,
+      item: categoryURL,
+    },
+    {
+      '@type': 'ListItem',
+      position: 3,
+      name: title,
+      item: canonicalURL,
+    },
+  ],
+};
+---
+
+<BaseLayout
+  title={seoTitle}
+  description={description || title}
+  image={heroImage ?? '/og-default.png'}
+  type="article"
+  publishedTime={pubDate.toISOString()}
+  modifiedTime={(updatedDate ?? pubDate).toISOString()}
+  jsonLd={[techArticleJsonLd, breadcrumbJsonLd]}
+>
+  <div
+    id="reading-progress"
+    aria-hidden="true"
+    class="fixed top-0 left-0 z-50 h-[2px] w-0 bg-[var(--accent)] transition-[width] duration-75 motion-reduce:hidden"
+  ></div>
+
+  <article>
+    <nav aria-label="Breadcrumb" class="mb-4 flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--muted)]">
+      <a href="/" class="hover:text-[var(--ink)] hover:underline">Home</a>
+      <span aria-hidden="true">&rsaquo;</span>
+      <a href={`/category/${category}`} class="hover:text-[var(--ink)] hover:underline">
+        {categoryInfo.label}
+      </a>
+      <span aria-hidden="true">&rsaquo;</span>
+      <span class="truncate font-medium text-[var(--ink)]">{title}</span>
+    </nav>
+
+    <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+      <div class="min-w-0 rounded-[var(--r-md)] border border-[var(--hairline)] bg-[var(--surface-card)] p-6 sm:p-10">
+        <header class="mb-8 border-b border-[var(--hairline)] pb-6">
+          <div class="mb-3 flex flex-wrap items-center gap-2.5 font-mono text-[13px] tabular-nums text-[var(--muted)]">
+            <a
+              href={`/category/${category}`}
+              class="rounded-[var(--r-sm)] bg-[var(--accent)] px-2.5 py-0.5 font-sans text-[13px] font-bold text-[var(--accent-ink)]"
+            >
+              {categoryInfo.label}
+            </a>
+            <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
+            {updatedDate && (
+              <>
+                <span aria-hidden="true">&middot;</span>
+                <span>Updated {formatDate(updatedDate)}</span>
+              </>
+            )}
+            <span aria-hidden="true">&middot;</span>
+            <span>{readingTime} Min Read</span>
+          </div>
+
+          <h1 class="text-[clamp(1.75rem,3.1vw,2.45rem)] font-bold leading-[1.14] tracking-[-0.028em] text-[var(--ink)]">
+            {title}
+          </h1>
+
+          <p class="mt-3.5 max-w-[65ch] text-[16.5px] leading-relaxed text-[var(--muted)]">
+            {description}
+          </p>
+
+          <p class="mt-4 text-[13.5px] text-[var(--muted)]">
+            by{' '}
+            <a href="/about" class="u-link font-semibold text-[var(--ink)]">
+              {AUTHOR_NAME}
+            </a>
+            , {AUTHOR_ROLE}
+          </p>
+        </header>
+
+        {hasAffiliateLinks && <AffiliateBanner />}
+
+        {heroImage && (
+          <figure class="mb-8 overflow-hidden rounded-[var(--r-md)] border border-[var(--hairline)]">
+            <img
+              src={heroImage}
+              alt={title}
+              width="800"
+              height="450"
+              class="h-auto w-full object-cover"
+              loading="eager"
+              decoding="async"
+            />
+          </figure>
+        )}
+
+        <div class="mb-8 lg:hidden">
+          <TableOfContents headings={headings} />
+        </div>
+
+        <div class="prose max-w-[68ch] prose-headings:font-bold prose-headings:scroll-mt-24 prose-pre:p-0">
+          <slot />
+        </div>
+
+        <AdSlot slotId="article-bottom" minHeight="250px" />
+
+        <NewsletterBox variant="inline" />
+
+        {tags.length > 0 && (
+          <div class="mt-10 flex flex-wrap items-center gap-2 border-t border-[var(--hairline)] pt-6">
+            <span class="mr-1 text-[13px] font-semibold text-[var(--muted)]">
+              Keywords:
+            </span>
+            {tags.map((tag) => (
+              <a
+                href={`/tag/${slugifyTag(tag)}`}
+                class="rounded-[var(--r-sm)] border border-[var(--hairline)] bg-[var(--bg)] px-2.5 py-1 font-mono text-[12px] text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              >
+                #{tag}
+              </a>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <aside class="hidden lg:block">
+        <div class="sticky top-24 space-y-6">
+          <div class="rounded-[var(--r-md)] border border-[var(--hairline)] bg-[var(--surface-card)] p-5">
+            <TableOfContents headings={headings} />
+          </div>
+          <AdSlot slotId="sidebar-sticky" format="rectangle" minHeight="250px" className="my-0" />
+        </div>
+      </aside>
+    </div>
+
+    <RelatedPosts posts={relatedPosts} />
+  </article>
+
+  <script is:inline>
+    document.querySelectorAll('pre.shiki, pre.astro-code').forEach((pre) => {
+      if (pre.parentElement?.classList.contains('code-block-wrapper')) return;
+      pre.classList.add('astro-code');
+      const wrapper = document.createElement('div');
+      wrapper.className = 'code-block-wrapper';
+      pre.parentNode?.insertBefore(wrapper, pre);
+      wrapper.appendChild(pre);
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'copy-code-btn';
+      button.textContent = 'Copy';
+      button.setAttribute('aria-label', 'Copy code to clipboard');
+
+      button.addEventListener('click', async () => {
+        const code = pre.querySelector('code')?.innerText ?? pre.innerText;
+        try {
+          await navigator.clipboard.writeText(code);
+          button.textContent = 'Copied';
+          button.dataset.copied = 'true';
+          setTimeout(() => {
+            button.textContent = 'Copy';
+            delete button.dataset.copied;
+          }, 1800);
+        } catch (_) {
+          button.textContent = 'Failed';
+        }
+      });
+
+      wrapper.appendChild(button);
+    });
+
+    const progressBar = document.getElementById('reading-progress');
+    if (progressBar) {
+      const updateProgress = () => {
+        const doc = document.documentElement;
+        const scrollable = doc.scrollHeight - doc.clientHeight;
+        const pct = scrollable > 0 ? Math.min(100, Math.max(0, (doc.scrollTop / scrollable) * 100)) : 0;
+        progressBar.style.width = `${pct}%`;
+      };
+      window.addEventListener('scroll', updateProgress, { passive: true });
+      updateProgress();
+    }
+  </script>
+</BaseLayout>

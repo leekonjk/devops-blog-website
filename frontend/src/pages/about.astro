@@ -1,0 +1,51 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/article.css';
+import { AUTHOR_NAME, AUTHOR_ROLE, GITHUB_URL, SITE_TITLE } from '../consts';
+
+const aboutUrl = new URL('/about/', Astro.site).toString();
+const profileJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ProfilePage',
+  url: aboutUrl,
+  mainEntity: {
+    '@type': 'Person',
+    name: AUTHOR_NAME,
+    jobTitle: AUTHOR_ROLE,
+    url: aboutUrl,
+    sameAs: [GITHUB_URL],
+  },
+};
+---
+
+<BaseLayout
+  title={`About ${AUTHOR_NAME} | ${SITE_TITLE}`}
+  description={`About ${AUTHOR_NAME}, ${AUTHOR_ROLE} writing field notes on Unity 3D, mobile optimization, Play Store publishing, and cloud backends.`}
+  jsonLd={profileJsonLd}
+>
+  <article class="prose max-w-[68ch] prose-headings:font-semibold">
+    <h1>About {SITE_TITLE}</h1>
+    <p>
+      Hi, I'm <strong>{AUTHOR_NAME}</strong>, a {AUTHOR_ROLE}. I write practical, code-first notes on building, optimizing, and shipping games and backend services.
+    </p>
+
+    <h2>What I Work On</h2>
+    <ul>
+      <li><strong>Unity 3D &amp; C# Architecture:</strong> Frame-budget profiling, memory management, Addressables, and clean gameplay systems.</li>
+      <li><strong>Mobile Optimization &amp; Google Play Publishing:</strong> Android IL2CPP builds, Play Console compliance, target API upgrades, and AAB pipelines.</li>
+      <li><strong>AI Game Dev Workflows:</strong> Using LLMs and local tooling to speed up editor utilities, shader iteration, and automated testing.</li>
+      <li><strong>Cloud &amp; DevOps:</strong> Lightweight game APIs, Dockerized services, static edge hosting, and VPS deployments.</li>
+    </ul>
+
+    <h2>Editorial Standard</h2>
+    <p>
+      Every tutorial and troubleshooting guide published here is based on real builds, actual compiler/console errors, and tested C# scripts or shell commands.
+    </p>
+
+    <p>
+      You can find my open-source utilities on{' '}
+      <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">GitHub</a>{' '}
+      or reach out via the <a href="/contact">Contact page</a>.
+    </p>
+  </article>
+</BaseLayout>

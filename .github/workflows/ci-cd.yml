@@ -1,0 +1,127 @@
+name: DevForge 3-Tier CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  verify:
+    name: Verify Tier 1 & Tier 2
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Check backend syntax & SEO/DB modules
+        working-directory: backend
+        run: |
+          for f in src/*.mjs; do node --check "$f"; done
+          node --input-type=module -e "import { runSeoAudit } from './src/seo.mjs'; const r = runSeoAudit({ title: 'Fix Unity Android API 37 Build Error Cleanly', description: 'Fix Unity Android API 37 Gradle build failures cleanly with updated SDK settings, IL2CPP flags, and working manifest steps.', body: 'Unity Android API 37 builds fail with duplicate manifest attributes unless targetSdkVersion matches Gradle.\n\n## Root Cause\n\nCheck [build guide](/category/unity/).\n\n## Working Fix\n\n\`\`\`csharp\n// ok\n\`\`\`\n\n## FAQ\n\n### How to fix API 37 manifest merge errors?\n\nAlign targetSdkVersion.\n\n### Does this break IL2CPP?\n\nNo.\n' }); if (r.score < 85) throw new Error('SEO audit smoke score too low: ' + r.score);"
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: TypeScript & Astro check
+        working-directory: frontend
+        run: npm run check
+
+      - name: Build production Astro bundle
+        working-directory: frontend
+        run: npm run build && test -f dist/server/entry.mjs
+
+  docker:
+    name: Build & Push Docker Images
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Lowercase repository owner for GHCR
+        id: meta
+        run: echo "repo=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build database image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./database
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo }}-database:latest
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo }}-database:${{ github.sha }}
+          cache-from: type=gha,scope=database
+          cache-to: type=gha,mode=max,scope=database
+
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo }}-backend:latest
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo }}-backend:${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo }}-frontend:latest
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo }}-frontend:${{ github.sha }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+  deploy:
+    name: Deploy to EC2 Host
+    needs: docker
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH pull and restart Docker Compose stack
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd /opt/devforge-blog
+            git pull origin main
+            docker compose --profile proxy up -d --build --remove-orphans
+            docker image prune -f

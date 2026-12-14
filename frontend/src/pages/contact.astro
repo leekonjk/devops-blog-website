@@ -1,0 +1,41 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/article.css';
+import { AUTHOR_NAME, CONTACT_EMAIL, GITHUB_URL, SITE_TITLE } from '../consts';
+
+const contactJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ContactPage',
+  name: `Contact ${SITE_TITLE}`,
+  url: new URL('/contact/', Astro.site).toString(),
+};
+---
+
+<BaseLayout
+  title={`Contact | ${SITE_TITLE}`}
+  description={`Get in touch with ${AUTHOR_NAME} for technical questions, Unity or Android SDK corrections, and engineering collaboration.`}
+  jsonLd={contactJsonLd}
+>
+  <article class="prose max-w-[68ch] prose-headings:font-semibold">
+    <h1>Contact</h1>
+    <p>
+      Have a question about an article, spotted an outdated Unity or Android SDK detail, or want to discuss a technical collaboration? Reach out directly:
+    </p>
+
+    <ul>
+      <li>
+        <strong>Email:</strong>{' '}
+        <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+      </li>
+      <li>
+        <strong>GitHub:</strong>{' '}
+        <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">{GITHUB_URL}</a>
+      </li>
+    </ul>
+
+    <h2>Bug Reports &amp; Corrections</h2>
+    <p>
+      If a C# snippet or command behaves differently on a newer Unity LTS or Android Gradle Plugin version, send the exact version numbers and error output by email so I can verify and update the guide.
+    </p>
+  </article>
+</BaseLayout>

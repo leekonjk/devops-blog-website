@@ -1,0 +1,38 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import CookieConsent from '../components/CookieConsent.astro';
+import '../styles/global.css';
+
+type JsonLdBlock = Record<string, unknown>;
+
+interface Props {
+  title: string;
+  description: string;
+  image?: string;
+  type?: 'website' | 'article';
+  publishedTime?: string;
+  modifiedTime?: string;
+  noindex?: boolean;
+  is404?: boolean;
+  jsonLd?: JsonLdBlock | JsonLdBlock[];
+}
+
+const props = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-radius="sharp">
+  <head>
+    <BaseHead {...props} />
+  </head>
+  <body class="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--ink)]">
+    <Header />
+    <main class="mx-auto w-full max-w-[1240px] flex-1 px-5 py-8 sm:px-8 sm:py-10">
+      <slot />
+    </main>
+    <Footer />
+    <CookieConsent />
+  </body>
+</html>

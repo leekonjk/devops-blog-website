@@ -1,0 +1,71 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/PostCard.astro';
+import EditorialSidebar from '../../components/EditorialSidebar.astro';
+import { SITE_TITLE } from '../../consts';
+import { getPublishedPostsPage, slugifyTag } from '../../lib/api';
+
+const slug = slugifyTag(Astro.params.slug || '');
+const pageParam = Math.max(1, Number(Astro.url.searchParams.get('page')) || 1);
+const PAGE_SIZE = 10;
+
+const pageData = slug
+  ? await getPublishedPostsPage({ tag: slug, page: pageParam, limit: PAGE_SIZE, includeOverview: true })
+  : { posts: [], total: 0, hasMore: false, overview: { categoryCounts: {}, latest: [] } };
+const overview = pageData.overview || { categoryCounts: {}, latest: [] };
+
+const posts = pageData.posts;
+if (!slug || (posts.length === 0 && pageParam === 1)) {
+  return Astro.redirect('/404');
+}
+
+const tagLabel =
+  posts[0]?.data.tags.find((t) => slugifyTag(t) === slug) || slug;
+---
+
+<BaseLayout
+  title={`#${tagLabel} | ${SITE_TITLE}`}
+  description={`Technical notes and code examples tagged #${tagLabel} on ${SITE_TITLE}.`}
+  noindex={pageData.total < 2 || pageParam > 1}
+>
+  <nav aria-label="Breadcrumb" class="mb-4 flex items-center gap-2 text-[12.5px] text-[var(--muted)]">
+    <a href="/" class="hover:text-[var(--ink)] hover:underline">Home</a>
+    <span aria-hidden="true">&rsaquo;</span>
+    <span class="font-semibold text-[var(--ink)]">#{tagLabel}</span>
+  </nav>
+
+  <header class="mb-8 border-b-2 border-[var(--ink)] pb-5">
+    <h1 class="font-mono text-[clamp(1.75rem,3vw,2.35rem)] font-bold text-[var(--ink)]">
+      #{tagLabel}
+    </h1>
+    <p class="mt-2 font-mono text-[13px] tabular-nums text-[var(--muted)]">
+      {pageData.total} {pageData.total === 1 ? 'article' : 'articles'}
+    </p>
+  </header>
+
+  <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+    <div class="min-w-0">
+      <div class="divide-y divide-[var(--hairline)] rounded-[var(--r-md)] border border-[var(--hairline)] bg-[var(--surface-card)] px-5 sm:px-6">
+        {posts.map((post) => (
+          <PostCard post={post} variant="feed" />
+        ))}
+      </div>
+      {(pageParam > 1 || pageData.hasMore) && (
+        <div class="mt-6 flex items-center justify-between gap-3">
+          {pageParam > 1 ? (
+            <a href={pageParam === 2 ? `/tag/${slug}` : `/tag/${slug}?page=${pageParam - 1}`} class="btn border border-[var(--hairline-strong)] bg-[var(--surface-card)] text-[var(--ink)]">
+              &larr; Previous Batch
+            </a>
+          ) : <span />}
+          {pageData.hasMore && (
+            <a href={`/tag/${slug}?page=${pageParam + 1}`} class="btn btn--primary">
+              Next Batch &rarr;
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+
+    <EditorialSidebar overview={overview} />
+  </div>
+</BaseLayout>

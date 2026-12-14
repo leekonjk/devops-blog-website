@@ -1,0 +1,41 @@
+---
+interface Props {
+  slotId?: string;
+  format?: 'auto' | 'rectangle' | 'horizontal';
+  minHeight?: string;
+  className?: string;
+}
+
+const {
+  slotId = '0000000000',
+  format = 'auto',
+  minHeight = '250px',
+  className = '',
+} = Astro.props;
+
+const adsenseClient = import.meta.env.PUBLIC_ADSENSE_CLIENT;
+const shouldRender = import.meta.env.PROD && Boolean(adsenseClient);
+---
+
+{shouldRender && (
+  <aside
+    aria-label="Advertisement"
+    class:list={[
+      'my-8 flex w-full items-center justify-center overflow-hidden rounded-[var(--r-md)] border border-[var(--hairline)] bg-[var(--surface-card)]',
+      className,
+    ]}
+    style={`min-height: ${minHeight};`}
+  >
+    <ins
+      class="adsbygoogle block w-full"
+      style={`min-height: ${minHeight};`}
+      data-ad-client={adsenseClient}
+      data-ad-slot={slotId}
+      data-ad-format={format}
+      data-full-width-responsive="true"
+    />
+    <script is:inline>
+      (window.adsbygoogle = window.adsbygoogle || []).push({});
+    </script>
+  </aside>
+)}

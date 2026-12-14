@@ -1,0 +1,73 @@
+---
+const hasAdsense = Boolean(import.meta.env.PUBLIC_ADSENSE_CLIENT);
+---
+
+<aside
+  id="eu-privacy-banner"
+  aria-label="EU Privacy and Cookie Settings"
+  data-has-ads={hasAdsense ? '1' : '0'}
+  class="fixed bottom-4 left-4 right-4 z-50 mx-auto hidden max-w-[680px] rounded-[var(--r-md)] border border-[var(--hairline-strong)] bg-[var(--surface-card)] p-4 shadow-xl sm:p-5"
+>
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="min-w-0">
+      <p class="text-[14px] font-bold text-[var(--ink)]">EU Privacy &amp; Cookie Choices</p>
+      <p class="mt-1 text-[13px] leading-snug text-[var(--muted)]">
+        {hasAdsense
+          ? 'This site runs strictly essential functionality by default. Allow optional advertising cookies to support free guides, or keep essential mode only.'
+          : 'Zero tracking cookies are active. Fonts are self-hosted in the EU/app bundle and theme choice stays local on your device.'}
+        {' '}
+        <a href="/privacy-policy" class="font-medium text-[var(--ink)] underline">Privacy Policy</a>.
+      </p>
+    </div>
+    <div class="flex shrink-0 flex-wrap items-center gap-2">
+      <button
+        type="button"
+        id="consent-essential"
+        class="h-9 rounded-[var(--r-sm)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[13px] font-semibold text-[var(--ink)] transition-colors hover:border-[var(--ink)]"
+      >
+        Essential Only
+      </button>
+      {hasAdsense && (
+        <button
+          type="button"
+          id="consent-accept"
+          class="h-9 rounded-[var(--r-sm)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)]"
+        >
+          Accept All
+        </button>
+      )}
+    </div>
+  </div>
+</aside>
+
+<script is:inline>
+  (function () {
+    const banner = document.getElementById('eu-privacy-banner');
+    if (!banner) return;
+    const hasAds = banner.dataset.hasAds === '1';
+
+    function applyConsent(choice) {
+      try { localStorage.setItem('df_eu_consent', choice); } catch (_) {}
+      if (typeof window.gtag === 'function') {
+        const val = choice === 'all' ? 'granted' : 'denied';
+        window.gtag('consent', 'update', {
+          ad_storage: val,
+          ad_user_data: val,
+          ad_personalization: val,
+          analytics_storage: val,
+        });
+      }
+      banner.classList.add('hidden');
+    }
+
+    let existing = null;
+    try { existing = localStorage.getItem('df_eu_consent'); } catch (_) {}
+    if (hasAds && !existing) {
+      banner.classList.remove('hidden');
+    }
+
+    document.getElementById('consent-essential')?.addEventListener('click', () => applyConsent('essential'));
+    document.getElementById('consent-accept')?.addEventListener('click', () => applyConsent('all'));
+    window.__openPrivacySettings = () => banner.classList.remove('hidden');
+  })();
+</script>

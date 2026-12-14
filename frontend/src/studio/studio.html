@@ -1,0 +1,2032 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Publishing Studio — DevForge Notes</title>
+  <link rel="stylesheet" href="/fonts/fonts.css" />
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('studio-theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --panel: #ffffff;
+      --surface: #efede8;
+      --hairline: rgba(20, 20, 19, 0.11);
+      --hairline-strong: rgba(20, 20, 19, 0.22);
+      --text: #141413;
+      --muted: #58554f;
+      --accent: #b82924;
+      --accent-hover: #961f1b;
+      --accent-ink: #ffffff;
+      --accent-soft: rgba(184, 41, 36, 0.08);
+      --pass: #15803d;
+      --pass-soft: rgba(21, 128, 61, 0.1);
+      --warn: #b45309;
+      --warn-soft: rgba(180, 83, 9, 0.1);
+      --fail: #b91c1c;
+      --fail-soft: rgba(185, 28, 28, 0.1);
+      --r-sm: 4px;
+      --r-md: 6px;
+      --font-sans: "Instrument Sans", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .dark {
+      --bg: #111210;
+      --panel: #161714;
+      --surface: #1d1e1b;
+      --hairline: rgba(236, 233, 226, 0.11);
+      --hairline-strong: rgba(236, 233, 226, 0.22);
+      --text: #ece9e2;
+      --muted: #9d998f;
+      --accent: #e0534d;
+      --accent-hover: #ef6b65;
+      --accent-ink: #111210;
+      --accent-soft: rgba(224, 83, 77, 0.12);
+      --pass: #4ade80;
+      --pass-soft: rgba(74, 222, 128, 0.12);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.12);
+      --fail: #f87171;
+      --fail-soft: rgba(248, 113, 113, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15.5px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Top Chrome Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      min-height: 64px;
+      padding: 10px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--hairline);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: var(--r-sm);
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      border-radius: var(--r-sm);
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color 140ms var(--ease), background-color 140ms var(--ease);
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: var(--surface);
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .count-pill {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      padding: 2px 7px;
+      border-radius: var(--r-sm);
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    .tab-btn.active .count-pill {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--hairline-strong);
+      background: var(--panel);
+      color: var(--text);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: transform 120ms var(--ease), border-color 140ms var(--ease), background-color 140ms var(--ease);
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--text);
+      background: var(--surface);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn--primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .btn--primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn--ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .btn--ghost:hover:not(:disabled) {
+      border-color: transparent;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .btn--danger {
+      color: var(--fail);
+    }
+
+    .btn--icon {
+      width: 38px;
+      padding: 0;
+    }
+
+    .dirty-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-ink);
+      display: none;
+    }
+
+    .dirty-dot.show { display: inline-block; }
+
+    /* Solid Opaque Bottom-Center Toast (never overlaps SEO rail) */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      padding: 11px 18px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--hairline-strong);
+      border-left: 4px solid var(--accent);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+      display: none;
+      max-width: min(92vw, 560px);
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toast.show { display: flex; }
+    .toast.err { border-color: var(--fail); border-left-color: var(--fail); color: var(--fail); }
+    .toast.ok { border-color: var(--hairline-strong); border-left-color: var(--pass); color: var(--text); }
+
+    /* Views */
+    .view.hidden { display: none; }
+
+    /* Editor 3-Pane Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr) 300px;
+      height: calc(100vh - 64px);
+      overflow: hidden;
+    }
+
+    @media (min-width: 1440px) {
+      .workspace {
+        grid-template-columns: 290px minmax(0, 1fr) 330px;
+      }
+    }
+
+    .rail-left,
+    .rail-right {
+      background: var(--bg);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .rail-left { border-right: 1px solid var(--hairline); }
+    .rail-right { border-left: 1px solid var(--hairline); }
+
+    .rail-head {
+      padding: 16px 18px 14px;
+      border-bottom: 1px solid var(--hairline);
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 5;
+    }
+
+    .rail-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .search-box {
+      margin-top: 10px;
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--hairline-strong);
+      background: var(--panel);
+      color: var(--text);
+      font: inherit;
+      font-size: 14px;
+    }
+
+    .filter-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      margin-top: 8px;
+      background: var(--surface);
+      padding: 3px;
+      border-radius: var(--r-sm);
+    }
+
+    .filter-pill {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 6px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+
+    .filter-pill.active {
+      background: var(--panel);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+
+    dialog.studio-modal {
+      margin: auto;
+      padding: 0;
+      width: min(92vw, 440px);
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--r-md);
+      background: var(--panel);
+      color: var(--text);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+
+    dialog.studio-modal::backdrop {
+      background: rgba(20, 20, 19, 0.52);
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-body { padding: 22px; }
+    .modal-title { margin: 0 0 8px; font-size: 18px; font-weight: 700; }
+    .modal-desc { margin: 0 0 18px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+    .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+    .post-list {
+      flex: 1;
+    }
+
+    .post-row {
+      width: 100%;
+      text-align: left;
+      padding: 14px 18px;
+      border: none;
+      border-bottom: 1px solid var(--hairline);
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      display: block;
+      transition: background-color 120ms var(--ease);
+    }
+
+    .post-row:hover { background: var(--surface); }
+
+    .post-row.active {
+      background: var(--panel);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+
+    .post-row-title {
+      display: block;
+      font-size: 14.5px;
+      font-weight: 600;
+      line-height: 1.4;
+      margin-bottom: 6px;
+    }
+
+    .post-row-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    .status-dot.pub { background: var(--pass); }
+    .status-dot.draft { background: var(--warn); }
+
+    .draft-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: var(--warn-soft);
+      color: var(--warn);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      vertical-align: middle;
+    }
+
+    /* Center Writing Surface */
+    .editor-pane {
+      background: var(--panel);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .editor-header {
+      padding: 16px 26px 14px;
+      border-bottom: 1px solid var(--hairline);
+      flex-shrink: 0;
+    }
+
+    .title-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+      padding: 2px 0;
+    }
+
+    .title-input:focus { outline: none; }
+    .title-input::placeholder { color: var(--muted); opacity: 0.55; }
+
+    .desc-wrap {
+      margin-top: 8px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .desc-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 15px;
+      line-height: 1.45;
+      padding: 2px 0;
+      resize: none;
+    }
+
+    .desc-input:focus { outline: none; color: var(--text); }
+
+    .char-meter {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+      padding: 3px 9px;
+      border-radius: var(--r-sm);
+      background: var(--surface);
+      color: var(--muted);
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+
+    .char-meter.good { background: var(--pass-soft); color: var(--pass); }
+    .char-meter.warn { background: var(--warn-soft); color: var(--warn); }
+
+    /* Compact 1-Row Publish Bar + Collapsible Advanced Drawer */
+    .publish-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      padding: 10px 26px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--hairline);
+      flex-shrink: 0;
+    }
+
+    .publish-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 14px;
+    }
+
+    .inline-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .inline-control select,
+    .inline-control input[type="date"] {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--hairline-strong);
+      background: var(--panel);
+      color: var(--text);
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+
+    .meta-drawer {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      padding: 14px 26px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--hairline);
+      flex-shrink: 0;
+    }
+
+    .meta-drawer.hidden { display: none; }
+
+    .meta-field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .meta-field input {
+      width: 100%;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--hairline-strong);
+      background: var(--panel);
+      color: var(--text);
+      font: inherit;
+      font-size: 13.5px;
+    }
+
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .switch-label input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+
+    /* Toolbar & Mode Switcher */
+    .editor-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 26px;
+      border-bottom: 1px solid var(--hairline);
+      background: var(--panel);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .snippet-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .snippet-btn {
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-sm);
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .snippet-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .mode-switch {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: var(--r-sm);
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+    }
+
+    .mode-btn {
+      height: 26px;
+      padding: 0 11px;
+      border: none;
+      border-radius: 3px;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: var(--panel);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .body-area {
+      flex: 1;
+      display: grid;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .body-area.mode-write { grid-template-columns: 1fr; }
+    .body-area.mode-preview { grid-template-columns: 1fr; }
+    .body-area.mode-split { grid-template-columns: 1fr 1fr; }
+
+    .body-area.mode-write #preview-pane { display: none; }
+    .body-area.mode-preview #body { display: none; }
+
+    textarea#body {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      border: none;
+      background: var(--panel);
+      color: var(--text);
+      padding: 20px 26px;
+      font-family: var(--font-mono);
+      font-size: 15px;
+      line-height: 1.72;
+      resize: none;
+      overflow-y: auto;
+    }
+
+    textarea#body:focus { outline: none; }
+
+    #preview-pane {
+      padding: 22px 26px;
+      overflow-y: auto;
+      border-left: 1px solid var(--hairline);
+      font-size: 16.5px;
+      line-height: 1.72;
+    }
+
+    .body-area.mode-preview #preview-pane { border-left: none; max-width: 74ch; }
+
+    #preview-pane h1 { font-size: 26px; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.025em; }
+    #preview-pane h2 { font-size: 20px; margin: 24px 0 8px; letter-spacing: -0.02em; }
+    #preview-pane h3 { font-size: 16.5px; margin: 18px 0 6px; }
+    #preview-pane p { margin: 0 0 14px; }
+    #preview-pane ul, #preview-pane ol { margin: 0 0 14px; padding-left: 22px; }
+    #preview-pane code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--surface);
+      padding: 2px 5px;
+      border-radius: 3px;
+    }
+    #preview-pane pre {
+      background: var(--bg);
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--r-md);
+      padding: 12px 14px;
+      overflow-x: auto;
+      margin: 14px 0;
+    }
+    #preview-pane pre code { background: none; padding: 0; font-size: 12.5px; }
+    #preview-pane a { color: var(--accent); }
+    .preview-banner {
+      border: 1px solid var(--hairline);
+      border-left: 3px solid var(--accent);
+      background: var(--bg);
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 16px;
+      border-radius: var(--r-sm);
+    }
+
+    /* Right SEO Audit Rail */
+    .seo-summary {
+      padding: 18px;
+      border-bottom: 1px solid var(--hairline);
+      background: var(--panel);
+    }
+
+    .seo-score-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .seo-score-num {
+      font-size: 32px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+    }
+
+    .seo-bar-track {
+      height: 6px;
+      border-radius: 99px;
+      background: var(--surface);
+      margin: 10px 0 8px;
+      overflow: hidden;
+    }
+
+    .seo-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--pass);
+      transition: width 220ms var(--ease);
+    }
+
+    .seo-stats {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .seo-row {
+      display: flex;
+      gap: 11px;
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--hairline);
+      align-items: flex-start;
+    }
+
+    .seo-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .seo-icon.pass { background: var(--pass-soft); color: var(--pass); }
+    .seo-icon.warn { background: var(--warn-soft); color: var(--warn); }
+    .seo-icon.fail { background: var(--fail-soft); color: var(--fail); }
+
+    .seo-row-label { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+    .seo-row-detail { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+    /* Automation & Newsletter Containers */
+    .page-container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 24px 60px;
+    }
+
+    .split-dashboard {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .surface-card {
+      background: var(--panel);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-md);
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    .surface-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .surface-card-head h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .surface-card-body { padding: 20px; }
+
+    .list-row {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .list-row:last-child { border-bottom: none; }
+
+    .tag-chip {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--r-sm);
+      text-transform: uppercase;
+    }
+
+    .tag-chip.new { background: var(--pass-soft); color: var(--pass); }
+    .tag-chip.drafted { background: var(--warn-soft); color: var(--warn); }
+    .tag-chip.dismissed { background: var(--surface); color: var(--muted); }
+
+    .form-field { margin-bottom: 14px; }
+    .form-field label {
+      display: block;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .form-field input,
+    .form-field select {
+      width: 100%;
+      height: 42px;
+      padding: 0 12px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--hairline-strong);
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+      font-size: 14.5px;
+    }
+
+    pre.code-block {
+      background: var(--bg);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-sm);
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      overflow-x: auto;
+      margin: 8px 0 0;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+    th, td { text-align: left; padding: 13px 18px; border-bottom: 1px solid var(--hairline); }
+    th { font-size: 13px; font-weight: 700; color: var(--muted); background: var(--bg); }
+
+    @media (max-width: 1120px) {
+      .workspace { grid-template-columns: 1fr; height: auto; overflow: visible; }
+      .editor-pane { overflow: visible; }
+      .body-area { overflow: visible; min-height: 400px; }
+      textarea#body { min-height: 400px; }
+      .meta-drawer { grid-template-columns: 1fr 1fr; }
+      .split-dashboard { grid-template-columns: 1fr; }
+      .rail-left, .rail-right { border: none; border-bottom: 1px solid var(--hairline); }
+    }
+
+    @media (max-width: 640px) {
+      .topbar { padding: 10px 14px; }
+      .topbar-actions { width: 100%; justify-content: flex-start; }
+      .editor-header, .publish-bar, .meta-drawer, .editor-toolbar { padding-left: 16px; padding-right: 16px; }
+      textarea#body, #preview-pane { padding: 18px 16px; }
+      .meta-drawer { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-mark">GD</span>
+        <span>Publishing Studio</span>
+      </div>
+
+      <nav class="tabs" aria-label="Studio sections">
+        <button type="button" class="tab-btn active" data-tab="editor">Editor</button>
+        <button type="button" class="tab-btn" data-tab="automation">
+          Inbox &amp; n8n <span id="inbox-badge" class="count-pill">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="newsletter">
+          Newsletter <span id="sub-badge" class="count-pill">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="security">Security &amp; SEO</button>
+      </nav>
+    </div>
+
+    <div class="topbar-actions">
+      <a href="/" target="_blank" rel="noopener noreferrer" class="btn btn--ghost" title="Open live blog">
+        View Blog
+      </a>
+      <button type="button" id="btn-new" class="btn">New Post</button>
+      <button type="button" id="btn-save" class="btn" title="Save or hide as draft (Ctrl+S)">
+        <span id="dirty-dot" class="dirty-dot" style="background: var(--accent);"></span>
+        <span id="save-label">Save Draft</span>
+      </button>
+      <button type="button" id="btn-publish" class="btn btn--primary" title="Publish article live on blog">
+        <span id="publish-label">Publish</span>
+      </button>
+      <button type="button" id="btn-delete" class="btn btn--ghost btn--danger" disabled title="Hide or delete article">Delete</button>
+      <button type="button" id="btn-signout" class="btn btn--ghost" title="Sign out securely">Sign Out</button>
+      <button type="button" id="btn-theme" class="btn btn--icon" aria-label="Toggle light or dark mode" title="Toggle theme">
+        <svg id="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2m10-10h-2M4 12H2m17.07 7.07-1.41-1.41M6.34 6.34 4.93 4.93m14.14 0-1.41 1.41M6.34 17.66l-1.41 1.41"/>
+        </svg>
+        <svg id="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- VIEW 1: EDITOR WORKSPACE -->
+  <div id="view-editor" class="view workspace">
+    <aside class="rail-left">
+      <div class="rail-head">
+        <p class="rail-title">
+          <span>Articles</span>
+          <span id="post-count" class="count-pill">0</span>
+        </p>
+        <input id="post-filter" class="search-box" type="search" placeholder="Filter articles..." aria-label="Filter articles" />
+        <div class="filter-pills" role="group" aria-label="Filter by status">
+          <button type="button" class="filter-pill active" data-filter="all">All</button>
+          <button type="button" class="filter-pill" data-filter="live">Live</button>
+          <button type="button" class="filter-pill" data-filter="draft">Drafts</button>
+        </div>
+      </div>
+      <div id="post-list" class="post-list"></div>
+    </aside>
+
+    <main class="editor-pane">
+      <div class="editor-header">
+        <input id="title" class="title-input" type="text" placeholder="Article headline (30–60 chars recommended)..." aria-label="Article title" />
+        <div class="desc-wrap">
+          <textarea id="description" class="desc-input" rows="2" placeholder="Meta description for Google SERPs (145–155 chars optimal)..." aria-label="Meta description"></textarea>
+          <span id="desc-count" class="char-meter">0 / 155</span>
+        </div>
+      </div>
+
+      <div class="publish-bar">
+        <div class="publish-controls">
+          <label class="inline-control">
+            <span>Category</span>
+            <select id="category">
+              <option value="unity">unity</option>
+              <option value="ai-gamedev">ai-gamedev</option>
+              <option value="play-store">play-store</option>
+              <option value="cloud-devops">cloud-devops</option>
+            </select>
+          </label>
+          <label class="inline-control">
+            <span>Date</span>
+            <input id="pubDate" type="date" />
+          </label>
+          <label class="switch-label"><input id="hasAffiliateLinks" type="checkbox" /> Affiliate Links</label>
+          <label class="switch-label"><input id="draft" type="checkbox" /> Draft</label>
+        </div>
+
+        <button type="button" id="btn-meta-toggle" class="btn" style="height: 34px; font-size: 13px;">
+          Slug &amp; Tags &#9662;
+        </button>
+      </div>
+
+      <div id="meta-drawer" class="meta-drawer hidden">
+        <div class="meta-field">
+          <label for="slug">Slug (URL path)</label>
+          <input id="slug" type="text" placeholder="fix-unity-android-api-37" />
+        </div>
+        <div class="meta-field">
+          <label for="tags">Tags (comma-separated)</label>
+          <input id="tags" type="text" placeholder="unity, csharp, android" />
+        </div>
+        <div class="meta-field">
+          <label for="heroImage">Cover Image (optional)</label>
+          <input id="heroImage" type="text" placeholder="/images/step-1.webp" />
+        </div>
+      </div>
+
+      <div class="editor-toolbar">
+        <div class="snippet-bar">
+          <button type="button" class="snippet-btn" data-insert="## Section Heading&#10;&#10;">+ H2</button>
+          <button type="button" class="snippet-btn" data-insert="```csharp&#10;// C# snippet&#10;```&#10;">+ C#</button>
+          <button type="button" class="snippet-btn" data-insert="![Screenshot: describe screen](/images/step-1.webp)&#10;">+ Screenshot</button>
+          <button type="button" class="snippet-btn" data-insert='<a href="/go/digitalocean" rel="sponsored nofollow noopener" target="_blank">DigitalOcean</a>'>+ DigitalOcean</button>
+          <button type="button" class="snippet-btn" data-insert='<a href="/go/unity-assets" rel="sponsored nofollow noopener" target="_blank">Unity Asset Store</a>'>+ Unity Asset</button>
+          <button type="button" class="snippet-btn" data-insert="## FAQ&#10;&#10;### How does this affect Unity or DevOps builds?&#10;&#10;Direct answer with tested version numbers.&#10;&#10;### What common error happens if you skip this step?&#10;&#10;Direct troubleshooting answer.&#10;">+ FAQ Keywords</button>
+        </div>
+
+        <div class="mode-switch" role="tablist" aria-label="Editor view mode">
+          <button type="button" class="mode-btn active" data-mode="write">Write</button>
+          <button type="button" class="mode-btn" data-mode="split">Split</button>
+          <button type="button" class="mode-btn" data-mode="preview">Preview</button>
+        </div>
+      </div>
+
+      <div id="body-area" class="body-area mode-write">
+        <textarea id="body" placeholder="Start immediately with the exact problem, benchmark, or error message..."></textarea>
+        <div id="preview-pane" aria-live="polite"></div>
+      </div>
+    </main>
+
+    <aside class="rail-right">
+      <div class="seo-summary">
+        <div class="seo-score-row">
+          <span style="font-size: 13.5px; font-weight: 700; color: var(--muted);">SEO Readiness</span>
+          <span id="seo-score-val" class="seo-score-num">0%</span>
+        </div>
+        <div class="seo-bar-track">
+          <div id="seo-bar-fill" class="seo-bar-fill"></div>
+        </div>
+        <div class="seo-stats">
+          <span id="word-stats">0 words &middot; 1 min</span>
+          <button type="button" id="btn-indexnow" class="btn" style="height:26px; padding:0 8px; font-size:11.5px;" title="Notify search engines via IndexNow">Ping IndexNow</button>
+        </div>
+      </div>
+      <div id="seo-checks"></div>
+    </aside>
+  </div>
+
+  <!-- VIEW 2: NEWS INBOX & N8N -->
+  <div id="view-automation" class="view hidden page-container">
+    <div class="split-dashboard">
+      <div>
+        <div class="surface-card">
+          <div class="surface-card-head">
+            <h2>Article Reminder Inbox</h2>
+            <button type="button" id="btn-check-feeds" class="btn btn--primary">Check Watched Feeds</button>
+          </div>
+          <div id="inbox-list"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="surface-card">
+          <div class="surface-card-head">
+            <h2>Watched Website Feeds</h2>
+          </div>
+          <div id="sources-list"></div>
+          <form id="add-source-form" class="surface-card-body" style="border-top: 1px solid var(--hairline);">
+            <div class="form-field">
+              <label for="src-name">Website Name</label>
+              <input id="src-name" type="text" placeholder="e.g. Unity Engine Blog" required />
+            </div>
+            <div class="form-field">
+              <label for="src-url">RSS or Atom Feed URL</label>
+              <input id="src-url" type="url" placeholder="https://example.com/rss.xml" required />
+            </div>
+            <div class="form-field">
+              <label for="src-cat">Default Category</label>
+              <select id="src-cat">
+                <option value="unity">unity</option>
+                <option value="ai-gamedev">ai-gamedev</option>
+                <option value="play-store">play-store</option>
+                <option value="cloud-devops">cloud-devops</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn--primary">Add Website Feed</button>
+          </form>
+        </div>
+
+        <div class="surface-card">
+          <div class="surface-card-head">
+            <h2>Trending Automation (n8n Webhook &amp; RSS)</h2>
+          </div>
+          <div class="surface-card-body">
+            <p style="font-size: 12.5px; color: var(--muted); margin-top: 0; margin-bottom: 14px; line-height: 1.5;">
+              Built-in RSS polling handles trending Unity, Gaming, and DevOps feeds automatically (no paid Anodot needed). For Git deployments, use GitHub Actions / Jenkins. Use n8n optionally via <code>backend/n8n-workflow.json</code>.
+            </p>
+            <div class="form-field">
+              <label for="n8n-outbound">Outbound Reminder Webhook URL</label>
+              <input id="n8n-outbound" type="url" placeholder="https://your-n8n.domain/webhook/new-article-reminder" />
+            </div>
+            <div class="form-field">
+              <label for="n8n-newsletter">Outbound Newsletter Webhook URL</label>
+              <input id="n8n-newsletter" type="url" placeholder="https://your-n8n.domain/webhook/newsletter-signup" />
+            </div>
+            <div style="margin-bottom: 14px;">
+              <label class="switch-label"><input id="auto-draft" type="checkbox" /> Auto-create draft .md on trigger</label>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" id="btn-save-settings" class="btn btn--primary">Save Settings</button>
+              <button type="button" id="btn-test-n8n" class="btn">Send Test Ping</button>
+            </div>
+
+            <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--hairline);">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12px; font-weight: 600; color: var(--muted);">Inbound n8n Trigger Endpoint</span>
+                <button type="button" id="btn-copy-n8n" class="btn" style="height: 26px; font-size: 11px; padding: 0 8px;">Copy Payload</button>
+              </div>
+              <pre id="n8n-sample" class="code-block">POST /api/n8n/trigger
+Content-Type: application/json
+Authorization: Bearer &lt;N8N_WEBHOOK_SECRET&gt;
+
+{
+  "title": "{{ $json.title }}",
+  "url": "{{ $json.link }}",
+  "source": "Game Developer",
+  "summary": "{{ $json.contentSnippet }}",
+  "category": "unity",
+  "autoCreateDraft": true
+}</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 3: NEWSLETTER -->
+  <div id="view-newsletter" class="view hidden page-container">
+    <div class="surface-card">
+      <div class="surface-card-head">
+        <div>
+          <h2>Newsletter Subscribers</h2>
+          <p style="margin: 2px 0 0; font-size: 12.5px; color: var(--muted);">
+            Captured from your static blog signup form or forwarded via <code>PUBLIC_NEWSLETTER_ENDPOINT</code>.
+          </p>
+        </div>
+        <a href="/api/newsletter/export.csv" class="btn btn--primary">Export CSV</a>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>Source Page</th>
+            <th>Subscribed At</th>
+          </tr>
+        </thead>
+        <tbody id="subscribers-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- VIEW 4: SECURITY, AUTH SESSIONS & SQL DIAGNOSTICS -->
+  <div id="view-security" class="view hidden page-container">
+    <div class="split-dashboard">
+      <div>
+        <div class="surface-card">
+          <div class="surface-card-head">
+            <div>
+              <h2>Security, JWT &amp; SQL Query Checks</h2>
+              <p style="margin:2px 0 0; font-size:12.5px; color:var(--muted);">
+                Better Auth + DB Sessions + 15m Rotating JWT (jose) + Parameterized SQL Audit
+              </p>
+            </div>
+            <button type="button" id="btn-health" class="btn">Check 3-Tier</button>
+          </div>
+          <div id="security-checks-list"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="surface-card">
+          <div class="surface-card-head">
+            <div>
+              <h2>Active Admin Sessions</h2>
+              <p id="sec-user-label" style="margin:2px 0 0; font-size:12.5px; color:var(--muted);"></p>
+            </div>
+            <button type="button" id="btn-refresh-sec" class="btn">Refresh</button>
+          </div>
+          <div id="sessions-list"></div>
+        </div>
+
+        <div class="surface-card">
+          <div class="surface-card-head">
+            <h2>Search Indexing &amp; EU Compliance</h2>
+          </div>
+          <div class="surface-card-body">
+            <p style="margin:0 0 12px; font-size:13.5px; color:var(--muted); line-height:1.5;">
+              Fonts are self-hosted for EU GDPR compliance, Cookie Consent Mode v2 defaults to denied, and publishing automatically triggers IndexNow when a public domain is configured.
+            </p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" id="btn-indexnow-all" class="btn btn--primary">Submit All URLs to IndexNow</button>
+              <a href="/llms.txt" target="_blank" rel="noopener noreferrer" class="btn">/llms.txt</a>
+              <a href="/robots.txt" target="_blank" rel="noopener noreferrer" class="btn">/robots.txt</a>
+              <a href="/sitemap-index.xml" target="_blank" rel="noopener noreferrer" class="btn">/sitemap-index.xml</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELETE / HIDE CONFIRMATION MODAL -->
+  <dialog id="delete-dialog" class="studio-modal" aria-labelledby="delete-dialog-title">
+    <div class="modal-body">
+      <h2 id="delete-dialog-title" class="modal-title">Remove or Hide Article?</h2>
+      <p id="delete-dialog-desc" class="modal-desc"></p>
+      <div class="modal-actions">
+        <button type="button" id="dlg-cancel" class="btn">Cancel</button>
+        <button type="button" id="dlg-hide" class="btn">Hide as Draft</button>
+        <button type="button" id="dlg-confirm" class="btn btn--primary">Delete Permanently</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let currentSlug = null;
+    let slugTouched = false;
+    let allPosts = [];
+    let totalPostsCount = 0;
+    let hasMorePosts = false;
+    let statusFilter = 'all';
+    let auditTimer = null;
+    let auditController = null;
+    let openController = null;
+    let toastTimer = null;
+    let cachedCsrfToken = '';
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+
+    function getCookieValue(name) {
+      const prefix = `${name}=`;
+      for (const part of document.cookie.split(';')) {
+        const trimmed = part.trim();
+        if (trimmed.startsWith(prefix)) {
+          try { return decodeURIComponent(trimmed.slice(prefix.length)); } catch { return trimmed.slice(prefix.length); }
+        }
+      }
+      return '';
+    }
+
+    async function apiFetch(url, options = {}) {
+      const method = (options.method || 'GET').toUpperCase();
+      const headers = new Headers(options.headers || {});
+      if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+        const csrf = getCookieValue('df_csrf') || cachedCsrfToken;
+        if (csrf) headers.set('X-CSRF-Token', csrf);
+      }
+      const res = await fetch(url, {
+        ...options,
+        method,
+        headers,
+        credentials: 'same-origin',
+      });
+      if (res.status === 401) {
+        window.location.href = '/studio/login';
+        throw new Error('Session expired — redirecting to login.');
+      }
+      return res;
+    }
+
+    function syncThemeIcons() {
+      const dark = document.documentElement.classList.contains('dark');
+      $('icon-sun').style.display = dark ? 'block' : 'none';
+      $('icon-moon').style.display = dark ? 'none' : 'block';
+    }
+    syncThemeIcons();
+
+    $('btn-theme').addEventListener('click', () => {
+      const dark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('studio-theme', dark ? 'dark' : 'light'); } catch (_) {}
+      syncThemeIcons();
+    });
+
+    function showToast(msg, isError = false) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.className = `toast show ${isError ? 'err' : 'ok'}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { t.classList.remove('show'); }, isError ? 5500 : 3500);
+    }
+
+    function setDirty(dirty) {
+      $('dirty-dot').classList.toggle('show', dirty);
+    }
+
+    function slugify(str) {
+      return String(str || '').toLowerCase().trim()
+        .replace(/[^a-z0-9\s-]/g, '')
+        .replace(/\s+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderMarkdownPreview() {
+      const title = $('title').value.trim() || 'Untitled Article';
+      const hasAff = $('hasAffiliateLinks').checked;
+      const raw = $('body').value || '';
+
+      const blocks = [];
+      let text = raw.replace(/```(\w*)\r?\n([\s\S]*?)```/g, (_, lang, code) => {
+        const idx = blocks.length;
+        blocks.push(`<pre><code>${escapeHtml(code.trimEnd())}</code></pre>`);
+        return `\n@@BLOCK_${idx}@@\n`;
+      });
+
+      const lines = text.split(/\r?\n/);
+      let html = `<h1>${escapeHtml(title)}</h1>`;
+      if (hasAff) {
+        html += `<div class="preview-banner"><strong>Editorial disclosure:</strong> This article includes affiliate links (DigitalOcean or Unity Asset Store).</div>`;
+      }
+
+      let inList = false;
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t) {
+          if (inList) { html += '</ul>'; inList = false; }
+          continue;
+        }
+        if (t.startsWith('@@BLOCK_')) {
+          if (inList) { html += '</ul>'; inList = false; }
+          const idx = Number(t.replace(/[^0-9]/g, ''));
+          html += blocks[idx] || '';
+          continue;
+        }
+        if (t.startsWith('### ')) {
+          if (inList) { html += '</ul>'; inList = false; }
+          html += `<h3>${inlineMd(t.slice(4))}</h3>`;
+        } else if (t.startsWith('## ')) {
+          if (inList) { html += '</ul>'; inList = false; }
+          html += `<h2>${inlineMd(t.slice(3))}</h2>`;
+        } else if (t.startsWith('- ') || t.startsWith('* ')) {
+          if (!inList) { html += '<ul>'; inList = true; }
+          html += `<li>${inlineMd(t.slice(2))}</li>`;
+        } else {
+          if (inList) { html += '</ul>'; inList = false; }
+          html += `<p>${inlineMd(t)}</p>`;
+        }
+      }
+      if (inList) html += '</ul>';
+      $('preview-pane').innerHTML = html;
+    }
+
+    function inlineMd(s) {
+      // Allow explicit compliant <a href="/go/..."> tags inside preview safely
+      const rawLinks = [];
+      let out = s.replace(/<a\s+[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) => {
+        const i = rawLinks.length;
+        rawLinks.push(`<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(label)}</a>`);
+        return `@@LINK_${i}@@`;
+      });
+      out = escapeHtml(out)
+        .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<span style="display:inline-block;padding:4px 8px;border:1px dashed var(--hairline-strong);font-size:12px;color:var(--muted);">Image: $1 ($2)</span>')
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      return out.replace(/@@LINK_(\d+)@@/g, (_, i) => rawLinks[Number(i)] || '');
+    }
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.view').forEach((v) => v.classList.add('hidden'));
+        $(`view-${tab}`).classList.remove('hidden');
+        if (tab === 'automation') {
+          loadInbox();
+          loadSources();
+          loadSettings();
+        } else if (tab === 'newsletter') {
+          loadSubscribers();
+        } else if (tab === 'security') {
+          loadSecurityView();
+        }
+      });
+    });
+
+    // Write / Split / Preview mode
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.mode;
+        document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        $('body-area').className = `body-area mode-${mode}`;
+        if (mode !== 'write') renderMarkdownPreview();
+      });
+    });
+
+    function getFormPayload() {
+      return {
+        title: $('title').value.trim(),
+        slug: $('slug').value.trim(),
+        description: $('description').value.trim(),
+        category: $('category').value,
+        pubDate: $('pubDate').value || todayStr(),
+        tags: $('tags').value.split(',').map((t) => t.trim()).filter(Boolean),
+        heroImage: $('heroImage').value.trim() || undefined,
+        hasAffiliateLinks: $('hasAffiliateLinks').checked,
+        draft: $('draft').checked,
+        body: $('body').value,
+      };
+    }
+
+    function updateCharMeter() {
+      const len = $('description').value.trim().length;
+      const meter = $('desc-count');
+      meter.textContent = `${len} / 155`;
+      meter.className = 'char-meter' + (len >= 145 && len <= 155 ? ' good' : len >= 120 && len <= 165 ? ' warn' : '');
+    }
+
+    function renderSeo(seo) {
+      $('seo-score-val').textContent = `${seo.score}%`;
+      const fill = $('seo-bar-fill');
+      fill.style.width = `${seo.score}%`;
+      fill.style.background = seo.score >= 85 ? 'var(--pass)' : seo.score >= 60 ? 'var(--warn)' : 'var(--fail)';
+      $('word-stats').textContent = `${seo.wordCount} words · ${seo.readingTime} min`;
+
+      const icons = { pass: '✓', warn: '•', fail: '✕' };
+      $('seo-checks').innerHTML = seo.checks.map((c) => `
+        <div class="seo-row">
+          <span class="seo-icon ${c.status}" aria-label="${c.status}">${icons[c.status] || '•'}</span>
+          <div>
+            <div class="seo-row-label">${c.label}</div>
+            <div class="seo-row-detail">${c.detail}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function runLiveAudit() {
+      updateCharMeter();
+      if (!$('body-area').classList.contains('mode-write')) renderMarkdownPreview();
+      if (auditController) auditController.abort();
+      auditController = new AbortController();
+      try {
+        const res = await apiFetch('/api/seo-audit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(getFormPayload()),
+          signal: auditController.signal,
+        });
+        if (res.ok) renderSeo(await res.json());
+      } catch (err) {
+        if (err?.name !== 'AbortError') throw err;
+      }
+    }
+
+    function scheduleAudit() {
+      setDirty(true);
+      clearTimeout(auditTimer);
+      auditTimer = setTimeout(runLiveAudit, 220);
+    }
+
+    function renderPostList() {
+      const q = ($('post-filter').value || '').trim().toLowerCase();
+      const filtered = allPosts.filter((p) => {
+        if (statusFilter === 'live' && p.frontmatter.draft) return false;
+        if (statusFilter === 'draft' && !p.frontmatter.draft) return false;
+        if (!q) return true;
+        return `${p.frontmatter.title} ${p.slug} ${p.frontmatter.category}`.toLowerCase().includes(q);
+      });
+      $('post-count').textContent = totalPostsCount || allPosts.length;
+      const rowsHtml = filtered.length === 0
+        ? '<p style="padding:16px; color:var(--muted); font-size:12.5px;">No matching articles.</p>'
+        : filtered.map((p) => `
+          <button type="button" class="post-row ${p.slug === currentSlug ? 'active' : ''}" data-slug="${escapeHtml(p.slug)}">
+            <span class="post-row-title">${escapeHtml(p.frontmatter.title || p.slug)}</span>
+            <span class="post-row-meta">
+              <span><span class="status-dot ${p.frontmatter.draft ? 'draft' : 'pub'}"></span>${escapeHtml(p.frontmatter.category || 'unity')}${p.frontmatter.draft ? '<span class="draft-badge">DRAFT</span>' : ''}</span>
+              <span>SEO ${p.seo.score}%</span>
+            </span>
+          </button>
+        `).join('');
+
+      const loadMoreHtml = hasMorePosts
+        ? '<div style="padding:12px 16px;"><button type="button" id="btn-more-posts" class="btn" style="width:100%; height:34px; font-size:13px;">Load More Articles</button></div>'
+        : '';
+
+      $('post-list').innerHTML = rowsHtml + loadMoreHtml;
+
+      document.querySelectorAll('.post-row').forEach((btn) => {
+        btn.addEventListener('click', () => openPost(btn.dataset.slug));
+      });
+      $('btn-more-posts')?.addEventListener('click', () => loadPosts(false, true));
+    }
+
+    async function loadPosts(autoOpenFirst = false, append = false) {
+      const offset = append ? allPosts.length : 0;
+      const res = await apiFetch(`/api/posts?limit=30&offset=${offset}`);
+      const data = await res.json();
+      const batch = data.posts || [];
+      allPosts = append ? [...allPosts, ...batch] : batch;
+      totalPostsCount = Number(data.total || allPosts.length);
+      hasMorePosts = Boolean(data.hasMore);
+      renderPostList();
+      if (autoOpenFirst && !currentSlug && allPosts.length > 0) {
+        await openPost(allPosts[0].slug);
+      }
+    }
+
+    function syncPublishUi() {
+      const isDraft = $('draft').checked;
+      const pubLabel = $('publish-label');
+      const saveLabel = $('save-label');
+      if (pubLabel) pubLabel.textContent = isDraft ? 'Publish' : 'Update Live';
+      if (saveLabel) saveLabel.textContent = (!isDraft && currentSlug) ? 'Hide (Draft)' : 'Save Draft';
+    }
+
+    async function openPost(slug) {
+      document.querySelector('[data-tab="editor"]').click();
+      if (openController) openController.abort();
+      openController = new AbortController();
+      let res;
+      try {
+        res = await apiFetch(`/api/posts/${encodeURIComponent(slug)}`, { signal: openController.signal });
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        throw err;
+      }
+      if (!res.ok) return showToast('Failed to load post', true);
+      const data = await res.json();
+      currentSlug = data.slug;
+      slugTouched = true;
+      $('title').value = data.frontmatter.title || '';
+      $('slug').value = data.slug;
+      $('description').value = data.frontmatter.description || '';
+      $('category').value = data.frontmatter.category || 'unity';
+      $('pubDate').value = String(data.frontmatter.pubDate || todayStr()).slice(0, 10);
+      $('tags').value = (data.frontmatter.tags || []).join(', ');
+      $('heroImage').value = data.frontmatter.heroImage || '';
+      $('hasAffiliateLinks').checked = Boolean(data.frontmatter.hasAffiliateLinks);
+      $('draft').checked = Boolean(data.frontmatter.draft);
+      $('body').value = data.body || '';
+      $('btn-delete').disabled = false;
+      setDirty(false);
+      syncPublishUi();
+      updateCharMeter();
+      renderSeo(data.seo);
+      if (!$('body-area').classList.contains('mode-write')) renderMarkdownPreview();
+      renderPostList();
+    }
+
+    function resetForm() {
+      currentSlug = null;
+      slugTouched = false;
+      $('title').value = '';
+      $('slug').value = '';
+      $('description').value = '';
+      $('category').value = 'unity';
+      $('pubDate').value = todayStr();
+      $('tags').value = 'unity, csharp';
+      $('heroImage').value = '';
+      $('hasAffiliateLinks').checked = false;
+      $('draft').checked = true;
+      $('body').value = 'State the exact problem or Unity/SDK error in the first 2 sentences.\n\n## Root Cause\n\n## Working Fix\n\n```csharp\n// Paste tested C# code here\n```\n\n## FAQ\n\n### How does this affect Unity or DevOps builds?\n\nDirect answer.\n\n### What common error happens if you skip this step?\n\nDirect answer.\n';
+      $('btn-delete').disabled = true;
+      setDirty(false);
+      syncPublishUi();
+      runLiveAudit();
+      renderPostList();
+      $('title').focus();
+    }
+
+    async function saveCurrentPost(draftOverride) {
+      if (typeof draftOverride === 'boolean') {
+        $('draft').checked = draftOverride;
+      }
+      const payload = getFormPayload();
+      const isEdit = Boolean(currentSlug);
+      const endpoint = isEdit ? `/api/posts/${encodeURIComponent(currentSlug)}` : '/api/posts';
+      const method = isEdit ? 'PUT' : 'POST';
+      const res = await apiFetch(endpoint, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast((data.details || [data.error]).join(' '), true);
+      currentSlug = data.slug;
+      slugTouched = true;
+      $('slug').value = data.slug;
+      $('draft').checked = Boolean(data.frontmatter?.draft);
+      $('btn-delete').disabled = false;
+      setDirty(false);
+      syncPublishUi();
+      renderSeo(data.seo);
+      await loadPosts(false);
+      if (data.frontmatter?.draft) {
+        showToast(`Saved "${data.slug}" as hidden Draft.`);
+      } else {
+        const idxMsg = data.indexnow?.submitted ? ' · IndexNow notified' : '';
+        showToast(`Published "${data.slug}" live on blog${idxMsg}!`);
+      }
+    }
+
+    async function loadHealthBadges() {
+      const res = await apiFetch('/api/health');
+      if (!res.ok) return;
+      const h = await res.json();
+      $('inbox-badge').textContent = h.newRemindersCount ?? 0;
+      $('sub-badge').textContent = h.subscribersCount ?? 0;
+    }
+
+    async function loadSecurityView() {
+      const [statusRes, secRes, sessRes] = await Promise.all([
+        apiFetch('/api/auth/status'),
+        apiFetch('/api/security-check'),
+        apiFetch('/api/auth/sessions'),
+      ]);
+      if (statusRes.ok) {
+        const st = await statusRes.json();
+        if (st.csrfToken) cachedCsrfToken = st.csrfToken;
+        if (st.user) {
+          $('sec-user-label').textContent = `Signed in as ${st.user.email} (${st.provider})`;
+        }
+      }
+      if (secRes.ok) {
+        const sec = await secRes.json();
+        const icons = { pass: '✓', warn: '•', fail: '✕' };
+        $('security-checks-list').innerHTML = (sec.checks || []).map((c) => `
+          <div class="list-row" style="display:flex; align-items:flex-start; gap:12px;">
+            <span class="seo-icon ${c.status}" aria-label="${escapeHtml(c.status)}">${icons[c.status] || '•'}</span>
+            <div>
+              <div style="font-weight:700; font-size:14px;">${escapeHtml(c.label)}</div>
+              <div style="font-size:13px; color:var(--muted); margin-top:2px;">${escapeHtml(c.detail)}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+      if (sessRes.ok) {
+        const sess = await sessRes.json();
+        const rows = sess.sessions || [];
+        $('sessions-list').innerHTML = rows.length === 0
+          ? '<div class="list-row" style="color:var(--muted);">No active sessions found.</div>'
+          : rows.map((s) => `
+            <div class="list-row" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+              <div style="min-width:0;">
+                <div style="font-weight:600; font-size:13.5px;">
+                  ${s.current ? '<span class="tag-chip new" style="margin-right:6px;">Current</span>' : ''}
+                  IP: ${escapeHtml(s.ipAddress || 'local')}
+                </div>
+                <div style="font-family:var(--font-mono); font-size:11.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                  ${escapeHtml(s.userAgent || 'Browser')}
+                </div>
+              </div>
+              ${s.current ? '' : `<button type="button" class="btn btn--ghost btn--danger" data-revoke-session="${escapeHtml(s.id)}">Revoke</button>`}
+            </div>
+          `).join('');
+
+        document.querySelectorAll('[data-revoke-session]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const res = await apiFetch(`/api/auth/sessions/${encodeURIComponent(btn.dataset.revokeSession)}`, { method: 'DELETE' });
+            if (res.ok) {
+              showToast('Revoked session from database.');
+              loadSecurityView();
+            }
+          });
+        });
+      }
+    }
+
+    async function loadInbox() {
+      const res = await apiFetch('/api/inbox');
+      const data = await res.json();
+      const items = data.items || [];
+      loadHealthBadges();
+      if (items.length === 0) {
+        $('inbox-list').innerHTML = '<div class="list-row" style="color:var(--muted);">No article reminders yet. Click "Check Watched Feeds" or connect an n8n RSS trigger.</div>';
+        return;
+      }
+      $('inbox-list').innerHTML = items.map((item) => `
+        <div class="list-row">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+            <div>
+              <span class="tag-chip ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>
+              <strong style="font-size:13px; color:var(--muted); margin-left:6px;">${escapeHtml(item.sourceName)} &middot; ${escapeHtml(item.category)}</strong>
+            </div>
+            <span style="font-family:var(--font-mono); font-size:12.5px; color:var(--muted);">${escapeHtml(String(item.pubDate || '').slice(0, 16))}</span>
+          </div>
+          <div style="font-weight:700; font-size:16px; margin-bottom:5px;">${escapeHtml(item.title)}</div>
+          <p style="margin:0 0 12px; font-size:14.5px; color:var(--muted);">${escapeHtml(item.summary || '')}</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn--primary" data-draft-id="${escapeHtml(item.id)}">
+              ${item.draftSlug ? 'Open Draft' : 'Create & Open Draft'}
+            </button>
+            <a class="btn" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Open Source</a>
+            ${item.status !== 'dismissed' ? `<button type="button" class="btn btn--ghost" data-dismiss-id="${escapeHtml(item.id)}">Dismiss</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('[data-draft-id]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const res = await apiFetch(`/api/inbox/${encodeURIComponent(btn.dataset.draftId)}/draft`, { method: 'POST' });
+          const d = await res.json();
+          if (!res.ok) return showToast(d.error || 'Failed to create draft', true);
+          await loadPosts(false);
+          await openPost(d.slug);
+          showToast(`Draft "${d.slug}" created in database.`);
+        });
+      });
+
+      document.querySelectorAll('[data-dismiss-id]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          await apiFetch(`/api/inbox/${encodeURIComponent(btn.dataset.dismissId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'dismissed' }),
+          });
+          loadInbox();
+        });
+      });
+    }
+
+    async function loadSources() {
+      const res = await apiFetch('/api/sources');
+      const data = await res.json();
+      const sources = data.sources || [];
+      $('sources-list').innerHTML = sources.map((s) => `
+        <div class="list-row" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <div style="min-width:0;">
+            <div style="font-weight:600; font-size:14.5px;">${escapeHtml(s.name)} <span style="font-size:13px; color:var(--muted);">(${escapeHtml(s.category)})</span></div>
+            <div style="font-family:var(--font-mono); font-size:12.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(s.url)}</div>
+            ${s.lastError ? `<div style="font-size:12.5px; color:var(--fail);">Error: ${escapeHtml(s.lastError)}</div>` : ''}
+          </div>
+          <div style="display:flex; gap:6px; shrink:0;">
+            <button type="button" class="btn" data-toggle-src="${escapeHtml(s.id)}" data-enabled="${s.enabled}">${s.enabled ? 'Active' : 'Paused'}</button>
+            <button type="button" class="btn btn--ghost btn--danger" data-del-src="${escapeHtml(s.id)}" aria-label="Remove feed">Remove</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('[data-toggle-src]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          await apiFetch(`/api/sources/${encodeURIComponent(btn.dataset.toggleSrc)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: btn.dataset.enabled !== 'true' }),
+          });
+          loadSources();
+        });
+      });
+
+      document.querySelectorAll('[data-del-src]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          await apiFetch(`/api/sources/${encodeURIComponent(btn.dataset.delSrc)}`, { method: 'DELETE' });
+          loadSources();
+        });
+      });
+    }
+
+    async function loadSettings() {
+      const res = await apiFetch('/api/settings');
+      const data = await res.json();
+      const s = data.settings || {};
+      $('n8n-outbound').value = s.n8nOutboundWebhookUrl || '';
+      $('n8n-newsletter').value = s.n8nNewsletterWebhookUrl || '';
+      $('auto-draft').checked = Boolean(s.autoCreateDraftOnTrigger);
+    }
+
+    async function loadSubscribers() {
+      const res = await apiFetch('/api/newsletter');
+      const data = await res.json();
+      const list = data.subscribers || [];
+      loadHealthBadges();
+      $('subscribers-body').innerHTML = list.length === 0
+        ? '<tr><td colspan="3" style="color:var(--muted);">No subscribers yet.</td></tr>'
+        : list.map((s) => `<tr><td>${escapeHtml(s.email)}</td><td><code>${escapeHtml(s.source)}</code></td><td style="font-family:var(--font-mono); font-size:12px;">${escapeHtml(s.subscribedAt)}</td></tr>`).join('');
+    }
+
+    // Event Bindings
+    $('btn-meta-toggle').addEventListener('click', () => {
+      const drawer = $('meta-drawer');
+      const hidden = drawer.classList.toggle('hidden');
+      $('btn-meta-toggle').innerHTML = hidden ? 'Slug &amp; Tags &#9662;' : 'Slug &amp; Tags &#9652;';
+    });
+    $('post-filter').addEventListener('input', renderPostList);
+    $('title').addEventListener('input', () => {
+      if (!currentSlug && !slugTouched) {
+        $('slug').value = slugify($('title').value);
+      }
+      scheduleAudit();
+    });
+    $('slug').addEventListener('input', () => { slugTouched = true; setDirty(true); });
+
+    $('btn-new').addEventListener('click', () => {
+      document.querySelector('[data-tab="editor"]').click();
+      resetForm();
+    });
+    $('btn-save').addEventListener('click', () => saveCurrentPost(true));
+    $('btn-publish').addEventListener('click', () => saveCurrentPost(false));
+    $('draft').addEventListener('change', syncPublishUi);
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveCurrentPost();
+      }
+    });
+
+    document.querySelectorAll('.filter-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        statusFilter = pill.dataset.filter || 'all';
+        document.querySelectorAll('.filter-pill').forEach((b) => b.classList.toggle('active', b === pill));
+        renderPostList();
+      });
+    });
+
+    $('btn-delete').addEventListener('click', () => {
+      if (!currentSlug) return;
+      $('delete-dialog-desc').textContent = `Choose how to handle "${currentSlug}": hide it back to Drafts (keeps content in database) or delete it permanently.`;
+      $('delete-dialog').showModal();
+    });
+
+    $('dlg-cancel').addEventListener('click', () => $('delete-dialog').close());
+
+    $('dlg-hide').addEventListener('click', async () => {
+      $('delete-dialog').close();
+      if (!currentSlug) return;
+      const res = await apiFetch(`/api/posts/${encodeURIComponent(currentSlug)}/visibility`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ draft: true }),
+      });
+      if (!res.ok) return showToast('Failed to hide post', true);
+      $('draft').checked = true;
+      syncPublishUi();
+      await loadPosts(false);
+      showToast(`Hidden "${currentSlug}" — moved to Drafts.`);
+    });
+
+    $('dlg-confirm').addEventListener('click', async () => {
+      $('delete-dialog').close();
+      if (!currentSlug) return;
+      const res = await apiFetch(`/api/posts/${encodeURIComponent(currentSlug)}`, { method: 'DELETE' });
+      if (!res.ok) return showToast('Delete failed', true);
+      showToast(`Permanently deleted "${currentSlug}".`);
+      currentSlug = null;
+      await loadPosts(true);
+      if (allPosts.length === 0) resetForm();
+    });
+
+    $('btn-signout').addEventListener('click', async () => {
+      await apiFetch('/api/auth/sign-out', { method: 'POST' });
+      window.location.href = '/studio/login';
+    });
+
+    $('btn-refresh-sec').addEventListener('click', loadSecurityView);
+
+    $('btn-indexnow').addEventListener('click', async () => {
+      const targetUrl = currentSlug ? `/blog/${currentSlug}/` : '/';
+      const res = await apiFetch('/api/seo/indexnow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ urls: [targetUrl] }),
+      });
+      const data = await res.json();
+      showToast(data.submitted ? `IndexNow notified (${data.urlCount} URL)` : (data.reason || 'IndexNow ready'), !res.ok);
+    });
+
+    $('btn-indexnow-all').addEventListener('click', async () => {
+      const res = await apiFetch('/api/seo/indexnow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      showToast(data.submitted ? `Submitted ${data.urlCount} URLs to IndexNow!` : (data.reason || 'IndexNow ready'), !res.ok);
+    });
+
+    $('btn-health').addEventListener('click', async () => {
+      showToast('Checking Tier 1 -> Tier 2 -> Tier 3...');
+      const res = await apiFetch('/api/health');
+      const data = await res.json();
+      if (!res.ok || !data.ok) return showToast(`3-Tier health check failed: ${data.error || res.status}`, true);
+      showToast(`3-Tier OK — Backend active · DB: ${data.db?.driver} (${data.db?.latencyMs}ms) · ${data.publishedCount}/${data.postsCount} published`);
+    });
+
+    $('btn-check-feeds').addEventListener('click', async () => {
+      showToast('Checking watched RSS/Atom feeds...');
+      const res = await apiFetch('/api/sources/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      await loadInbox();
+      await loadSources();
+      showToast(`Checked ${data.checked} feed(s): ${data.newItems} new reminder(s).`);
+    });
+
+    $('add-source-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await apiFetch('/api/sources', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: $('src-name').value.trim(),
+          url: $('src-url').value.trim(),
+          category: $('src-cat').value,
+          enabled: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || 'Failed to add feed', true);
+      $('src-name').value = '';
+      $('src-url').value = '';
+      loadSources();
+      showToast(`Added feed: ${data.source.name}`);
+    });
+
+    $('btn-save-settings').addEventListener('click', async () => {
+      const res = await apiFetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          n8nOutboundWebhookUrl: $('n8n-outbound').value.trim(),
+          n8nNewsletterWebhookUrl: $('n8n-newsletter').value.trim(),
+          autoCreateDraftOnTrigger: $('auto-draft').checked,
+        }),
+      });
+      if (!res.ok) return showToast('Failed to save settings', true);
+      showToast('Saved n8n webhook settings.');
+    });
+
+    $('btn-test-n8n').addEventListener('click', async () => {
+      const res = await apiFetch('/api/n8n/test', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.reason || 'Test ping failed (save a webhook URL first)', true);
+      showToast(`Test ping delivered to n8n (HTTP ${data.status}).`);
+    });
+
+    $('btn-copy-n8n').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText($('n8n-sample').textContent);
+        showToast('Copied n8n endpoint & payload.');
+      } catch (_) {}
+    });
+
+    document.querySelectorAll('.snippet-btn[data-insert]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ta = $('body');
+        const start = ta.selectionStart;
+        const end = ta.selectionEnd;
+        const snippet = btn.dataset.insert;
+        ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
+        ta.focus();
+        ta.selectionStart = ta.selectionEnd = start + snippet.length;
+        scheduleAudit();
+      });
+    });
+
+    ['description', 'body', 'hasAffiliateLinks', 'category', 'pubDate', 'tags', 'heroImage', 'draft'].forEach((id) => {
+      $(id).addEventListener('input', scheduleAudit);
+      $(id).addEventListener('change', scheduleAudit);
+    });
+
+    async function bootstrapStudio() {
+      const stRes = await apiFetch('/api/auth/status');
+      const st = await stRes.json().catch(() => ({}));
+      if (!st.authenticated) {
+        window.location.href = '/studio/login';
+        return;
+      }
+      if (st.csrfToken) cachedCsrfToken = st.csrfToken;
+      await Promise.all([loadPosts(true), loadHealthBadges()]);
+    }
+    bootstrapStudio();
+  </script>
+</body>
+</html>

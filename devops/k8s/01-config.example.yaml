@@ -1,0 +1,26 @@
+# Copy to 01-secrets.local.yaml (gitignored) or create via kubectl create secret generic
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blog-config
+  namespace: devforge
+data:
+  POSTGRES_DB: blogdb
+  POSTGRES_USER: bloguser
+  SITE_URL: "https://yourdomain.com"
+  PUBLIC_SITE_URL: "https://yourdomain.com"
+  STUDIO_POLL_MINUTES: "0"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: blog-secrets
+  namespace: devforge
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: "replace_with_strong_pg_password"
+  DATABASE_URL: "postgres://bloguser:replace_with_strong_pg_password@blog-database:5432/blogdb"
+  BETTER_AUTH_SECRET: "replace_with_32_char_random_secret_1"
+  JWT_SECRET: "replace_with_32_char_random_secret_2"
+  N8N_WEBHOOK_SECRET: "replace_with_32_char_webhook_secret"
+  METRICS_TOKEN: "replace_with_metrics_bearer_token"

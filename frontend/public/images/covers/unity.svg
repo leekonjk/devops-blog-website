@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" fill="#161715"/>
+  <path d="M0 90h800M0 180h800M0 270h800M0 360h800M160 0v450M320 0v450M480 0v450M640 0v450" stroke="#ffffff" stroke-opacity="0.05"/>
+  <rect x="72" y="68" width="656" height="314" rx="8" fill="#1e201d" stroke="#ffffff" stroke-opacity="0.14"/>
+  <rect x="72" y="68" width="656" height="40" rx="8" fill="#252723"/>
+  <circle cx="98" cy="88" r="5" fill="#e0534d"/>
+  <circle cx="116" cy="88" r="5" fill="#eab308"/>
+  <circle cx="134" cy="88" r="5" fill="#4ade80"/>
+  <text x="164" y="93" fill="#9c988f" font-family="monospace" font-size="14">PlayerSettings / IL2CPP / Gradle</text>
+  <rect x="104" y="138" width="190" height="14" rx="3" fill="#e0534d" fill-opacity="0.85"/>
+  <rect x="104" y="168" width="340" height="12" rx="3" fill="#ece9e2" fill-opacity="0.75"/>
+  <rect x="128" y="196" width="290" height="12" rx="3" fill="#9c988f" fill-opacity="0.5"/>
+  <rect x="128" y="222" width="230" height="12" rx="3" fill="#9c988f" fill-opacity="0.4"/>
+  <rect x="104" y="264" width="592" height="84" rx="6" fill="#141513" stroke="#ffffff" stroke-opacity="0.1"/>
+  <rect x="126" y="286" width="180" height="10" rx="2" fill="#4ade80"/>
+  <rect x="126" y="308" width="420" height="10" rx="2" fill="#ece9e2" fill-opacity="0.65"/>
+  <rect x="126" y="328" width="280" height="8" rx="2" fill="#9c988f" fill-opacity="0.45"/>
+</svg>

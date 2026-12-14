@@ -1,0 +1,32 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/article.css';
+import { SITE_TITLE } from '../consts';
+---
+
+<BaseLayout
+  title={`Affiliate Disclosure | ${SITE_TITLE}`}
+  description={`FTC-compliant affiliate disclosure for ${SITE_TITLE}, explaining DigitalOcean and Unity Asset Store referral links and editorial independence.`}
+>
+  <article class="prose max-w-[68ch] prose-headings:font-semibold">
+    <h1>Affiliate Disclosure</h1>
+    <p>
+      In accordance with FTC guidelines, please assume that certain outbound product and service links on <strong>{SITE_TITLE}</strong> are affiliate links. If you click an affiliate link and make a purchase or sign up for a service, I may receive a commission at no additional cost to you.
+    </p>
+
+    <h2>Programs We Participate In</h2>
+    <ul>
+      <li>
+        <strong>DigitalOcean:</strong> Links routed through <code>/go/digitalocean</code> may include a referral or affiliate identifier for cloud droplets, managed databases, and static/app hosting.
+      </li>
+      <li>
+        <strong>Unity Asset Store:</strong> Links routed through <code>/go/unity-assets</code> may include an affiliate ID for Unity tools, shaders, and editor extensions.
+      </li>
+    </ul>
+
+    <h2>Editorial Independence</h2>
+    <p>
+      Affiliate partnerships never influence technical recommendations. Articles containing affiliate links display a clear disclosure banner at the top of the page, and all affiliate links are marked with <code>rel="sponsored nofollow noopener"</code>.
+    </p>
+  </article>
+</BaseLayout>

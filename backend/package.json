@@ -1,0 +1,15 @@
+{
+  "name": "blog-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Tier 2 Backend REST API, SEO Audit Engine, RSS Watcher, and n8n Trigger Service",
+  "scripts": {
+    "start": "node --no-warnings src/server.mjs",
+    "dev": "node --no-warnings --watch src/server.mjs"
+  },
+  "dependencies": {
+    "better-auth": "^1.7.30",
+    "jose": "^6.3.1",
+    "pg": "^8.13.1"
+  }
+}

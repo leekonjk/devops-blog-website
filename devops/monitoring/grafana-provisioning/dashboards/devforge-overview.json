@@ -1,0 +1,65 @@
+{
+  "uid": "devforge-3tier",
+  "title": "DevForge 3-Tier Blog Overview",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Backend & DB Status",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "devforge_db_up", "legendFormat": "DB Up", "refId": "A" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Published vs Draft Articles",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        { "expr": "devforge_posts_total", "legendFormat": "{{status}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "DB Ping Latency (ms)",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "devforge_db_latency_ms", "legendFormat": "Latency ms", "refId": "A" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Inbox Reminders & Subscribers",
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        { "expr": "devforge_inbox_new_total", "legendFormat": "New Reminders", "refId": "A" },
+        { "expr": "devforge_subscribers_total", "legendFormat": "Subscribers", "refId": "B" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "HTTP Requests / sec by Status Class",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "targets": [
+        { "expr": "rate(devforge_http_requests_total[1m])", "legendFormat": "{{status_class}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Backend Memory RSS & Heap Used (MB)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "targets": [
+        { "expr": "devforge_nodejs_memory_rss_bytes / 1048576", "legendFormat": "RSS MB", "refId": "A" },
+        { "expr": "devforge_nodejs_memory_heap_used_bytes / 1048576", "legendFormat": "Heap MB", "refId": "B" }
+      ]
+    }
+  ]
+}

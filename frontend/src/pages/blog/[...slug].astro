@@ -1,0 +1,36 @@
+---
+import BlogPostLayout from '../../layouts/BlogPostLayout.astro';
+import { getPostBySlug, getPublishedPostsPage, getReadingTime, getRelatedPosts } from '../../lib/api';
+import { renderMarkdown } from '../../lib/markdown';
+
+const slug = Astro.params.slug;
+if (!slug) {
+  return Astro.redirect('/404');
+}
+
+const cleanSlug = slug.replace(/^\/+|\/+$/g, '');
+const post = await getPostBySlug(cleanSlug);
+
+if (!post) {
+  Astro.response.status = 404;
+  return Astro.redirect('/404');
+}
+
+const cacheKey = `${post.slug}:${(post.data.updatedDate ?? post.data.pubDate).toISOString()}`;
+const [{ html, headings }, relatedCandidates] = await Promise.all([
+  renderMarkdown(post.body, cacheKey),
+  getPublishedPostsPage({ limit: 15 }),
+]);
+
+const readingTime = getReadingTime(post.body, post.data.readingTime);
+const relatedPosts = getRelatedPosts(post, relatedCandidates.posts, 3);
+---
+
+<BlogPostLayout
+  post={post}
+  headings={headings}
+  readingTime={readingTime}
+  relatedPosts={relatedPosts}
+>
+  <Fragment set:html={html} />
+</BlogPostLayout>

@@ -1,0 +1,61 @@
+{
+  "name": "DevForge Blog — Trending Gaming, Unity & DevOps RSS to FAQ Draft",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "feedUrl": "https://www.gamedeveloper.com/rss.xml"
+      },
+      "id": "rss-trigger",
+      "name": "Trending News RSS Trigger",
+      "type": "n8n-nodes-base.rssFeedReadTrigger",
+      "typeVersion": 1,
+      "position": [240, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:4322/api/n8n/trigger",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer REPLACE_WITH_N8N_WEBHOOK_SECRET"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  \"title\": $json.title,\n  \"url\": $json.link,\n  \"source\": \"Game Developer\",\n  \"summary\": $json.contentSnippet || $json.content || \"\",\n  \"category\": \"unity\",\n  \"faqKeywords\": [\n    \"How does \" + $json.title + \" affect Unity developers\",\n    \"What changed in \" + $json.title\n  ],\n  \"autoCreateDraft\": true\n} }}",
+        "options": {}
+      },
+      "id": "studio-trigger",
+      "name": "Create Blog Reminder & FAQ Draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [540, 260]
+    }
+  ],
+  "connections": {
+    "Trending News RSS Trigger": {
+      "main": [
+        [
+          {
+            "node": "Create Blog Reminder & FAQ Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}

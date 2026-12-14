@@ -1,0 +1,124 @@
+---
+interface Props {
+  variant?: 'sidebar' | 'inline';
+}
+
+const { variant = 'sidebar' } = Astro.props;
+const configuredEndpoint = import.meta.env.PUBLIC_NEWSLETTER_ENDPOINT || '';
+const endpoint = configuredEndpoint || '/subscribe';
+const formId = `newsletter-form-${variant}`;
+---
+
+<section
+  aria-labelledby={`${formId}-title`}
+  class:list={[
+    'rounded-[var(--r-md)] border border-[var(--hairline)] bg-[var(--surface-card)]',
+    variant === 'sidebar' ? 'p-5' : 'my-10 p-6 sm:p-7',
+  ]}
+>
+  <h2
+    id={`${formId}-title`}
+    class:list={[
+      'font-bold text-[var(--ink)]',
+      variant === 'sidebar'
+        ? 'mb-2 border-b-2 border-[var(--ink)] pb-2 text-[17px]'
+        : 'text-[19px]',
+    ]}
+  >
+    Weekly Dev Dispatch
+  </h2>
+
+  <p class="mt-2 text-[14.5px] leading-relaxed text-[var(--muted)]">
+    Get new Unity optimization notes, Play Store fixes, and backend guides delivered by email or{' '}
+    <a href="/rss.xml" class="font-semibold text-[var(--accent)] hover:underline">RSS</a>.
+  </p>
+
+  <form
+    id={formId}
+    data-newsletter-form
+    data-endpoint={endpoint}
+    class:list={[
+      'mt-4',
+      variant === 'inline' ? 'flex flex-col gap-2.5 sm:flex-row' : 'space-y-2.5',
+    ]}
+  >
+    <label for={`${formId}-email`} class="sr-only">Email address</label>
+    <input
+      id={`${formId}-email`}
+      name="email"
+      type="email"
+      required
+      autocomplete="email"
+      placeholder="dev@yourdomain.com"
+      class="h-11 w-full rounded-[var(--r-sm)] border border-[var(--hairline-strong)] bg-[var(--bg)] px-3.5 text-[15px] text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none"
+    />
+    <button
+      type="submit"
+      class="btn btn--primary shrink-0"
+    >
+      Subscribe
+    </button>
+  </form>
+
+  <p
+    data-newsletter-status
+    role="status"
+    aria-live="polite"
+    class="mt-2.5 hidden text-[13.5px] font-medium"
+  ></p>
+
+  <p class="mt-3 text-[13px] text-[var(--muted)]">
+    No spam. Unsubscribe anytime. See <a href="/privacy-policy" class="underline hover:text-[var(--ink)]">Privacy Policy</a>.
+  </p>
+</section>
+
+<script is:inline>
+  document.querySelectorAll('[data-newsletter-form]').forEach((form) => {
+    if (form.dataset.bound === 'true') return;
+    form.dataset.bound = 'true';
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const input = form.querySelector('input[name="email"]');
+      const button = form.querySelector('button[type="submit"]');
+      const status = form.parentElement?.querySelector('[data-newsletter-status]');
+      const email = input?.value?.trim();
+      const endpoint = form.getAttribute('data-endpoint') || '';
+
+      if (!email || !status) return;
+
+      if (!endpoint) {
+        status.textContent = 'Newsletter webhook not configured yet. Follow via /rss.xml or set PUBLIC_NEWSLETTER_ENDPOINT.';
+        status.style.color = 'var(--muted)';
+        status.classList.remove('hidden');
+        return;
+      }
+
+      if (button) button.disabled = true;
+      status.textContent = 'Subscribing...';
+      status.style.color = 'var(--muted)';
+      status.classList.remove('hidden');
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email,
+            source: window.location.pathname,
+            subscribedAt: new Date().toISOString(),
+          }),
+        });
+        if (!res.ok) throw new Error('Subscription failed');
+        status.textContent = 'Subscribed! Watch your inbox for the next dispatch.';
+        status.style.color = 'var(--accent)';
+        if (input) input.value = '';
+      } catch (_) {
+        status.textContent = 'Could not connect to the newsletter endpoint. Try /rss.xml or start Studio locally.';
+        status.style.color = 'var(--accent)';
+      } finally {
+        if (button) button.disabled = false;
+      }
+    });
+  });
+</script>

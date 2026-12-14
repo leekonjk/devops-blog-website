@@ -1,0 +1,69 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/article.css';
+import { AUTHOR_NAME, CONTACT_EMAIL, SITE_DOMAIN, SITE_TITLE } from '../consts';
+---
+
+<BaseLayout
+  title={`Privacy Policy & GDPR Notice | ${SITE_TITLE}`}
+  description={`Read the ${SITE_TITLE} EU GDPR Privacy Policy covering self-hosted fonts, cookie-free defaults, Google Consent Mode v2, newsletter rights, and data protection.`}
+>
+  <article class="prose max-w-[68ch] prose-headings:font-semibold">
+    <h1>Privacy Policy &amp; EU GDPR Notice</h1>
+    <p><em>Last updated: December 2026</em></p>
+
+    <p>
+      This Privacy Policy explains how <strong>{SITE_TITLE}</strong> ({SITE_DOMAIN}), operated by {AUTHOR_NAME} (&ldquo;Data Controller&rdquo;), handles personal data in compliance with the European Union General Data Protection Regulation (<strong>GDPR</strong>) and ePrivacy Directive.
+    </p>
+
+    <h2>Zero-Tracking Default &amp; Self-Hosted Assets</h2>
+    <p>
+      This developer publication runs <strong>cookie-free by default</strong> for readers. Web fonts (<em>Instrument Sans</em> and <em>JetBrains Mono</em>) are self-hosted directly from this server—no requests are sent to external third-party font CDNs, and your IP address is not shared with Google Fonts.
+    </p>
+    <p>
+      Theme preference (Light/Dark mode) and privacy choices are stored strictly inside your browser&rsquo;s local storage and are never transmitted to any analytics server.
+    </p>
+
+    <h2>Server Logs &amp; Legal Basis (EU GDPR Art. 6)</h2>
+    <p>
+      Standard server and reverse-proxy infrastructure may process transient HTTP metadata (IP address, request path, status code) strictly for operational reliability, abuse prevention, and rate-limiting under <strong>Art. 6(1)(f) GDPR (legitimate interest)</strong>.
+    </p>
+
+    <h2>Newsletter Subscriptions (Explicit Consent)</h2>
+    <p>
+      If you voluntarily submit your email address to our developer dispatch form, we process it solely to send technical blog updates under <strong>Art. 6(1)(a) GDPR (consent)</strong>. We never sell, rent, or share subscriber lists with third-party data brokers. You may request export or permanent deletion at any time.
+    </p>
+
+    <h2>Google AdSense &amp; Google Consent Mode v2</h2>
+    <p>
+      When optional Google AdSense slots are enabled in production, Google Consent Mode v2 initializes all advertising and analytics storage to <code>denied</code> by default until you explicitly choose <strong>Accept All</strong> via our EU Privacy banner or footer preferences button. You may revoke consent anytime via the footer &ldquo;EU Privacy &amp; Cookie Settings&rdquo; control or via{' '}
+      <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener noreferrer">
+        Google Ads Settings
+      </a>{' '}
+      and{' '}
+      <a href="https://www.youronlinechoices.eu/" target="_blank" rel="noopener noreferrer">
+        YourOnlineChoices.eu
+      </a>.
+    </p>
+
+    <h2>Affiliate Links</h2>
+    <p>
+      Outbound partner links (such as DigitalOcean or the Unity Asset Store) carry <code>rel=&quot;sponsored nofollow noopener&quot;</code>. Clicking an external referral link subjects that visit to the destination partner&rsquo;s own privacy policy. See our{' '}
+      <a href="/affiliate-disclosure">Affiliate Disclosure</a>.
+    </p>
+
+    <h2>Your Rights Under EU GDPR (Articles 15–22)</h2>
+    <ul>
+      <li><strong>Access &amp; Portability:</strong> Request a copy of any personal data (such as newsletter subscription records) held about you.</li>
+      <li><strong>Rectification &amp; Erasure:</strong> Request correction or complete deletion of your email address at any time.</li>
+      <li><strong>Withdrawal &amp; Objection:</strong> Withdraw consent or object to processing without affecting prior lawful processing.</li>
+      <li><strong>Supervisory Authority:</strong> You have the right to lodge a complaint with your local EU/EEA Data Protection Authority.</li>
+    </ul>
+
+    <h2>Data Controller Contact</h2>
+    <p>
+      To exercise any privacy or GDPR right, email{' '}
+      <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+    </p>
+  </article>
+</BaseLayout>

@@ -1,0 +1,81 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/PostCard.astro';
+import EditorialSidebar from '../../components/EditorialSidebar.astro';
+import { CATEGORIES, SITE_TITLE, type CategorySlug } from '../../consts';
+import { getPublishedPostsPage } from '../../lib/api';
+
+const slug = Astro.params.slug as CategorySlug | undefined;
+if (!slug || !(slug in CATEGORIES)) {
+  return Astro.redirect('/404');
+}
+
+const pageParam = Math.max(1, Number(Astro.url.searchParams.get('page')) || 1);
+const PAGE_SIZE = 10;
+
+const category = CATEGORIES[slug];
+const pageData = await getPublishedPostsPage({ category: slug, page: pageParam, limit: PAGE_SIZE, includeOverview: true });
+const overview = pageData.overview || { categoryCounts: {}, latest: [] };
+
+const posts = pageData.posts;
+---
+
+<BaseLayout
+  title={pageParam === 1 ? `${category.label} Guides | ${SITE_TITLE}` : `${category.label} (Page ${pageParam}) | ${SITE_TITLE}`}
+  description={`${category.description} Tested C# scripts, build fixes, and deployment notes.`}
+  noindex={posts.length === 0 || pageParam > 1}
+>
+  <nav aria-label="Breadcrumb" class="mb-4 flex items-center gap-2 text-[12.5px] text-[var(--muted)]">
+    <a href="/" class="hover:text-[var(--ink)] hover:underline">Home</a>
+    <span aria-hidden="true">&rsaquo;</span>
+    <span class="font-semibold text-[var(--ink)]">{category.label}</span>
+  </nav>
+
+  <header class="mb-8 border-b-2 border-[var(--ink)] pb-5">
+    <h1 class="text-[clamp(1.85rem,3vw,2.45rem)] font-bold leading-tight text-[var(--ink)]">
+      {category.label}
+    </h1>
+    <p class="mt-2 max-w-[65ch] text-[15.5px] text-[var(--muted)]">
+      {category.description}
+    </p>
+  </header>
+
+  <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+    <div class="min-w-0">
+      {posts.length === 0 ? (
+        <div class="rounded-[var(--r-md)] border border-[var(--hairline)] bg-[var(--surface-card)] p-8">
+          <p class="text-[15px] text-[var(--muted)]">
+            Articles for <strong class="text-[var(--ink)]">{category.label}</strong> are being prepared from recent build logs.
+          </p>
+          <a href="/" class="u-link mt-4 inline-block text-[14px] font-semibold text-[var(--accent)]">
+            &larr; Return to all blogs
+          </a>
+        </div>
+      ) : (
+        <>
+          <div class="divide-y divide-[var(--hairline)] rounded-[var(--r-md)] border border-[var(--hairline)] bg-[var(--surface-card)] px-5 sm:px-6">
+            {posts.map((post, idx) => (
+              <PostCard post={post} variant="feed" eager={idx === 0} />
+            ))}
+          </div>
+          {(pageParam > 1 || pageData.hasMore) && (
+            <div class="mt-6 flex items-center justify-between gap-3">
+              {pageParam > 1 ? (
+                <a href={pageParam === 2 ? `/category/${slug}` : `/category/${slug}?page=${pageParam - 1}`} class="btn border border-[var(--hairline-strong)] bg-[var(--surface-card)] text-[var(--ink)]">
+                  &larr; Previous Batch
+                </a>
+              ) : <span />}
+              {pageData.hasMore && (
+                <a href={`/category/${slug}?page=${pageParam + 1}`} class="btn btn--primary">
+                  Next Batch &rarr;
+                </a>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+
+    <EditorialSidebar overview={overview} activeCategory={slug} />
+  </div>
+</BaseLayout>

@@ -1,0 +1,154 @@
+services:
+  # Tier 3: Persistent Database Layer (isolated on internal backend_net)
+  database:
+    build:
+      context: ./database
+    container_name: blog-database
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bloguser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blogpass}
+      POSTGRES_DB: ${POSTGRES_DB:-blogdb}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - backend_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bloguser} -d ${POSTGRES_DB:-blogdb}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Tier 2: Private Auth, Security & REST API Tier (NEVER exposed publicly; reachable only on internal frontend_net)
+  backend:
+    build:
+      context: ./backend
+    container_name: blog-backend
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      PORT: 4322
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=256"
+      PG_POOL_MAX: "8"
+      DATABASE_URL: postgres://${POSTGRES_USER:-bloguser}:${POSTGRES_PASSWORD:-blogpass}@database:5432/${POSTGRES_DB:-blogdb}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      BACKEND_INTERNAL_SECRET: ${BACKEND_INTERNAL_SECRET:-}
+      STUDIO_SETUP_KEY: ${STUDIO_SETUP_KEY:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Site Admin}
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
+      SITE_URL: ${SITE_URL:-http://localhost:4321}
+      PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:4321}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
+      STUDIO_POLL_MINUTES: ${STUDIO_POLL_MINUTES:-0}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
+      N8N_NEWSLETTER_WEBHOOK_URL: ${N8N_NEWSLETTER_WEBHOOK_URL:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    expose:
+      - "4322"
+    mem_limit: 320m
+    networks:
+      - frontend_net
+      - backend_net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4322/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Tier 1: Frontend Presentation UI & BFF Proxy (Astro SSR + Auth-Gated Studio)
+  frontend:
+    build:
+      context: ./frontend
+    container_name: blog-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      PORT: 4321
+      HOST: 0.0.0.0
+      NODE_OPTIONS: "--max-old-space-size=384"
+      BACKEND_URL: http://backend:4322
+      SITE_URL: ${SITE_URL:-http://localhost:4321}
+      PUBLIC_ADSENSE_CLIENT: ${PUBLIC_ADSENSE_CLIENT:-}
+      PUBLIC_NEWSLETTER_ENDPOINT: ${PUBLIC_NEWSLETTER_ENDPOINT:-}
+    ports:
+      - "4321:4321"
+    mem_limit: 448m
+    networks:
+      - frontend_net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4321/healthz?ready=1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Optional Edge Reverse Proxy (run with: docker compose --profile proxy up -d)
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: blog-nginx
+    profiles: ["proxy"]
+    restart: unless-stopped
+    depends_on:
+      frontend:
+        condition: service_healthy
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "80:80"
+    networks:
+      - frontend_net
+
+  # Optional Prometheus + Grafana Stack (run with: docker compose --profile monitoring up -d)
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: blog-prometheus
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./devops/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks:
+      - frontend_net
+
+  grafana:
+    image: grafana/grafana-oss:11.5.2
+    container_name: blog-grafana
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change_grafana_password}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./devops/monitoring/grafana-provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - frontend_net
+
+networks:
+  frontend_net:
+    driver: bridge
+  backend_net:
+    driver: bridge
+    internal: true
+
+volumes:
+  pgdata:
+  prom_data:
+  grafana_data:

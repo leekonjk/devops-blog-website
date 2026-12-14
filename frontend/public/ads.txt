@@ -1,0 +1,3 @@
+# Google AdSense Publisher ID
+# Replace ca-pub-0000000000000000 with your real AdSense publisher ID (pub-0000000000000000) before going live.
+# Format: google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

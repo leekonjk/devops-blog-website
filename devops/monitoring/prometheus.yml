@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: devforge-backend
+    metrics_path: /metrics
+    # If METRICS_TOKEN is set in .env, mount/add bearer_token here
+    static_configs:
+      - targets: ["backend:4322"]
+        labels:
+          service: blog-backend
+          tier: application

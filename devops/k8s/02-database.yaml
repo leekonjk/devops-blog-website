@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: blog-database
+  namespace: devforge
+spec:
+  serviceName: blog-database
+  replicas: 1
+  selector:
+    matchLabels:
+      app: blog-database
+  template:
+    metadata:
+      labels:
+        app: blog-database
+        tier: database
+    spec:
+      containers:
+        - name: postgres
+          image: ghcr.io/YOUR_GITHUB_USER/blog-database:latest
+          ports:
+            - containerPort: 5432
+              name: postgres
+          envFrom:
+            - configMapRef:
+                name: blog-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: blog-secrets
+                  key: POSTGRES_PASSWORD
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "384Mi"
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "bloguser", "-d", "blogdb"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blog-database
+  namespace: devforge
+spec:
+  clusterIP: None
+  selector:
+    app: blog-database
+  ports:
+    - port: 5432
+      targetPort: 5432
+      name: postgres

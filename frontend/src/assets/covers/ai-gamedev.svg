@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" fill="#141618"/>
+  <path d="M0 90h800M0 180h800M0 270h800M0 360h800M160 0v450M320 0v450M480 0v450M640 0v450" stroke="#ffffff" stroke-opacity="0.05"/>
+  <path d="M220 225h120M460 225h120M400 175v-55M400 275v55" stroke="#e0534d" stroke-width="2.5" stroke-dasharray="6 5"/>
+  <rect x="90" y="185" width="130" height="80" rx="8" fill="#1e2226" stroke="#ffffff" stroke-opacity="0.22"/>
+  <text x="155" y="230" text-anchor="middle" fill="#ece9e2" font-family="monospace" font-size="16" font-weight="bold">Idle</text>
+  <rect x="330" y="175" width="140" height="100" rx="8" fill="#251a1b" stroke="#e0534d" stroke-width="2"/>
+  <text x="400" y="220" text-anchor="middle" fill="#ffffff" font-family="monospace" font-size="16" font-weight="bold">NpcBrain</text>
+  <text x="400" y="244" text-anchor="middle" fill="#e0534d" font-family="monospace" font-size="12">0 B GC.Alloc</text>
+  <rect x="580" y="185" width="130" height="80" rx="8" fill="#1e2226" stroke="#ffffff" stroke-opacity="0.22"/>
+  <text x="645" y="230" text-anchor="middle" fill="#ece9e2" font-family="monospace" font-size="16" font-weight="bold">Chase</text>
+  <rect x="335" y="64" width="130" height="56" rx="8" fill="#1e2226" stroke="#ffffff" stroke-opacity="0.16"/>
+  <text x="400" y="97" text-anchor="middle" fill="#9c988f" font-family="monospace" font-size="14">Patrol</text>
+  <rect x="335" y="330" width="130" height="56" rx="8" fill="#1e2226" stroke="#ffffff" stroke-opacity="0.16"/>
+  <text x="400" y="363" text-anchor="middle" fill="#9c988f" font-family="monospace" font-size="14">Attack</text>
+</svg>

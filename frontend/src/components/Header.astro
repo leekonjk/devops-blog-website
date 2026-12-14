@@ -1,0 +1,246 @@
+---
+import { SITE_TAGLINE, SITE_TITLE, CATEGORIES } from '../consts';
+
+const currentPath = Astro.url.pathname;
+const categoryEntries = Object.entries(CATEGORIES);
+---
+
+<!-- Non-sticky top editorial strip on desktop -->
+<div class="hidden border-b border-white/10 bg-[#141413] text-[13px] text-[#d6d3cb] lg:block">
+  <div class="mx-auto flex h-9 max-w-[1240px] items-center justify-between gap-4 px-5 sm:px-8">
+    <p class="truncate text-[13px] font-medium text-[#c2beb5]">
+      {SITE_TAGLINE}
+    </p>
+    <div class="flex shrink-0 items-center gap-6">
+      <a href="/about" class="transition-colors hover:text-white">About</a>
+      <a href="/contact" class="transition-colors hover:text-white">Contact</a>
+      <a href="/rss.xml" class="transition-colors hover:text-white">RSS</a>
+    </div>
+  </div>
+</div>
+
+<header class="sticky top-0 z-40 border-b border-[var(--hairline)] bg-[var(--surface-card)]">
+  <div class="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-2 px-3 min-[375px]:px-4 sm:px-6 lg:px-8">
+    <!-- Brand -->
+    <a
+      href="/"
+      class="flex min-w-0 shrink items-center gap-2 text-[15.5px] font-bold tracking-tight text-[var(--ink)] transition-colors hover:text-[var(--accent)] min-[375px]:text-[17px] sm:gap-2.5 sm:text-[19px]"
+    >
+      <span
+        aria-hidden="true"
+        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--r-sm)] bg-[var(--accent)] font-mono text-[11px] font-bold text-[var(--accent-ink)] min-[375px]:h-8 min-[375px]:w-8 min-[375px]:text-[12px] sm:text-[13px]"
+      >
+        GD
+      </span>
+      <span class="truncate">{SITE_TITLE}</span>
+    </a>
+
+    <!-- Desktop Navigation (1024px+) -->
+    <nav aria-label="Primary" class="hidden h-full items-center gap-5 lg:flex xl:gap-7">
+      <a
+        href="/"
+        aria-current={currentPath === '/' ? 'page' : undefined}
+        class:list={[
+          'relative inline-flex h-full items-center whitespace-nowrap text-[15px] font-semibold transition-colors',
+          currentPath === '/'
+            ? 'text-[var(--accent)] after:absolute after:right-0 after:bottom-0 after:left-0 after:h-[2px] after:bg-[var(--accent)]'
+            : 'text-[var(--ink)] hover:text-[var(--accent)]',
+        ]}
+      >
+        Blogs
+      </a>
+      {categoryEntries.map(([slug, cat]) => {
+        const href = `/category/${slug}`;
+        const active = currentPath.startsWith(href);
+        return (
+          <a
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            class:list={[
+              'relative inline-flex h-full items-center whitespace-nowrap text-[15px] font-semibold transition-colors',
+              active
+                ? 'text-[var(--accent)] after:absolute after:right-0 after:bottom-0 after:left-0 after:h-[2px] after:bg-[var(--accent)]'
+                : 'text-[var(--ink)] hover:text-[var(--accent)]',
+            ]}
+          >
+            {cat.label}
+          </a>
+        );
+      })}
+    </nav>
+
+    <!-- Utility Controls -->
+    <div class="flex shrink-0 items-center gap-1.5 min-[375px]:gap-2">
+      <a
+        href="/search"
+        aria-label="Search articles"
+        class:list={[
+          'inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-[var(--r-sm)] border px-2 text-[14px] font-semibold transition-colors min-[375px]:h-11 min-[375px]:min-w-11 sm:px-3.5 lg:h-10 lg:min-w-0',
+          currentPath.startsWith('/search')
+            ? 'border-[var(--accent)] bg-[var(--surface)] text-[var(--accent)]'
+            : 'border-[var(--hairline-strong)] bg-transparent text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
+        ]}
+      >
+        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <span class="hidden sm:inline">Search</span>
+      </a>
+
+      <button
+        id="theme-toggle"
+        type="button"
+        aria-label="Toggle color theme"
+        class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[var(--r-sm)] border border-[var(--hairline-strong)] text-[var(--muted)] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)] min-[375px]:h-11 min-[375px]:w-11 lg:h-10 lg:w-10"
+      >
+        <svg class="hidden h-[18px] w-[18px] dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m8.66-10h-1M4.34 12h-1m15.07 6.07l-.7-.7M6.34 6.34l-.7-.7m12.02 0l-.7.7M6.34 17.66l-.7.7M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+        <svg class="block h-[18px] w-[18px] dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
+        </svg>
+      </button>
+
+      <button
+        id="menu-toggle"
+        type="button"
+        aria-label="Open navigation menu"
+        aria-expanded="false"
+        aria-controls="mobile-nav-drawer"
+        class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[var(--r-sm)] border border-[var(--hairline-strong)] text-[var(--ink)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] min-[375px]:h-11 min-[375px]:w-11 lg:hidden"
+      >
+        <svg id="menu-icon-open" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+        <svg id="menu-icon-close" class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Responsive Mobile & Tablet Drawer (< 1024px) -->
+<div
+  id="mobile-nav-drawer"
+  class="fixed inset-x-0 top-16 bottom-0 z-50 hidden overflow-y-auto border-t border-[var(--hairline)] bg-[var(--surface-card)] lg:hidden"
+>
+  <nav aria-label="Mobile navigation" class="mx-auto max-w-[680px] px-5 py-6">
+    <p class="mb-2 text-[13px] font-bold text-[var(--muted)]">Topics</p>
+    <ul class="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
+      <li>
+        <a
+          href="/"
+          aria-current={currentPath === '/' ? 'page' : undefined}
+          class:list={[
+            'flex min-h-[52px] items-center justify-between text-[16px] font-semibold',
+            currentPath === '/' ? 'text-[var(--accent)]' : 'text-[var(--ink)]',
+          ]}
+        >
+          <span>All Blogs</span>
+          <span aria-hidden="true" class="text-[var(--muted)]">&rarr;</span>
+        </a>
+      </li>
+      {categoryEntries.map(([slug, cat]) => {
+        const href = `/category/${slug}`;
+        const active = currentPath.startsWith(href);
+        return (
+          <li>
+            <a
+              href={href}
+              aria-current={active ? 'page' : undefined}
+              class:list={[
+                'flex min-h-[52px] items-center justify-between text-[16px] font-semibold',
+                active ? 'text-[var(--accent)]' : 'text-[var(--ink)]',
+              ]}
+            >
+              <span>{cat.label}</span>
+              <span aria-hidden="true" class="text-[var(--muted)]">&rarr;</span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+
+    <p class="mt-8 mb-2 text-[13px] font-bold text-[var(--muted)]">Publication</p>
+    <ul class="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
+      <li>
+        <a href="/search" class="flex min-h-[48px] items-center justify-between text-[15px] font-medium text-[var(--ink)]">
+          <span>Search Archive</span>
+          <span aria-hidden="true" class="text-[var(--muted)]">&rarr;</span>
+        </a>
+      </li>
+      <li>
+        <a href="/about" class="flex min-h-[48px] items-center justify-between text-[15px] font-medium text-[var(--ink)]">
+          <span>About</span>
+          <span aria-hidden="true" class="text-[var(--muted)]">&rarr;</span>
+        </a>
+      </li>
+      <li>
+        <a href="/contact" class="flex min-h-[48px] items-center justify-between text-[15px] font-medium text-[var(--ink)]">
+          <span>Contact</span>
+          <span aria-hidden="true" class="text-[var(--muted)]">&rarr;</span>
+        </a>
+      </li>
+      <li>
+        <a href="/rss.xml" class="flex min-h-[48px] items-center justify-between text-[15px] font-medium text-[var(--ink)]">
+          <span>RSS Feed</span>
+          <span aria-hidden="true" class="text-[var(--muted)]">&rarr;</span>
+        </a>
+      </li>
+    </ul>
+
+    <p class="mt-6 text-[13px] leading-relaxed text-[var(--muted)]">
+      {SITE_TAGLINE}
+    </p>
+  </nav>
+</div>
+
+<script is:inline>
+  document.getElementById('theme-toggle')?.addEventListener('click', () => {
+    const root = document.documentElement;
+    const isDark = root.classList.toggle('dark');
+    try {
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    } catch (_) {}
+  });
+
+  (function () {
+    const btn = document.getElementById('menu-toggle');
+    const drawer = document.getElementById('mobile-nav-drawer');
+    const iconOpen = document.getElementById('menu-icon-open');
+    const iconClose = document.getElementById('menu-icon-close');
+    if (!btn || !drawer) return;
+
+    function setMenuOpen(open) {
+      drawer.classList.toggle('hidden', !open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+      iconOpen?.classList.toggle('hidden', open);
+      iconClose?.classList.toggle('hidden', !open);
+      document.body.style.overflow = open ? 'hidden' : '';
+    }
+
+    btn.addEventListener('click', () => {
+      const isOpen = btn.getAttribute('aria-expanded') === 'true';
+      setMenuOpen(!isOpen);
+    });
+
+    drawer.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => setMenuOpen(false));
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && btn.getAttribute('aria-expanded') === 'true') {
+        setMenuOpen(false);
+        btn.focus();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 1024 && btn.getAttribute('aria-expanded') === 'true') {
+        setMenuOpen(false);
+      }
+    });
+  })();
+</script>

@@ -1,0 +1,99 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { CATEGORIES, SITE_TITLE } from '../consts';
+import { formatDate, getPublishedPostsPage } from '../lib/api';
+
+const qParam = Astro.url.searchParams.get('q')?.trim() || '';
+const pageData = await getPublishedPostsPage({ query: qParam, page: 1, limit: 36 });
+
+const searchItems = pageData.posts.map((post) => ({
+  id: post.id,
+  title: post.data.title,
+  description: post.data.description,
+  category: post.data.category,
+  categoryLabel: CATEGORIES[post.data.category].label,
+  tags: post.data.tags,
+  date: formatDate(post.data.pubDate),
+}));
+---
+
+<BaseLayout
+  title={`Search | ${SITE_TITLE}`}
+  description={`Search all Unity, AI game dev, Play Store, and cloud backend articles on ${SITE_TITLE}.`}
+  noindex={true}
+>
+  <header class="mb-8 border-b border-[var(--hairline)] pb-6">
+    <h1 class="text-[clamp(1.9rem,3vw,2.5rem)] font-semibold text-[var(--ink)]">
+      Search archive
+    </h1>
+    <p class="mt-2 text-[15.5px] text-[var(--muted)]">
+      Filter technical notes by title, keyword, category, or tag.
+    </p>
+
+    <form method="get" action="/search" class="mt-5 flex max-w-xl gap-2">
+      <label for="search-input" class="sr-only">Search articles</label>
+      <input
+        id="search-input"
+        name="q"
+        type="search"
+        value={qParam}
+        placeholder="e.g. Unity, C#, app-ads.txt, DigitalOcean..."
+        class="h-12 w-full rounded-[var(--r-sm)] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-4 text-[15px] text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none"
+      />
+      <button type="submit" class="btn btn--primary h-12 shrink-0 px-5">Search</button>
+    </form>
+  </header>
+
+  <div id="search-results" class="divide-y divide-[var(--hairline)] border-y border-[var(--hairline)]">
+    {searchItems.map((item) => (
+      <a
+        href={`/blog/${item.id}`}
+        data-search={`${item.title} ${item.description} ${item.categoryLabel} ${item.tags.join(' ')}`.toLowerCase()}
+        class="search-card editorial-row group grid gap-2 px-2 py-5 sm:grid-cols-[170px_minmax(0,1fr)_auto] sm:items-baseline sm:gap-8 sm:px-3"
+      >
+        <div class="font-mono text-[13px] tabular-nums text-[var(--muted)]">
+          <span class="block font-sans text-[13px] font-semibold text-[var(--accent)]">
+            {item.categoryLabel}
+          </span>
+          <span>{item.date}</span>
+        </div>
+
+        <div>
+          <h2 class="text-[18px] font-semibold text-[var(--ink)] group-hover:text-[var(--accent)]">
+            {item.title}
+          </h2>
+          <p class="mt-1 line-clamp-2 max-w-[62ch] text-[15px] text-[var(--muted)]">
+            {item.description}
+          </p>
+        </div>
+
+        <span class="hidden text-[14px] font-medium text-[var(--muted)] group-hover:text-[var(--accent)] sm:inline">
+          Read <span class="m-arrow">&rarr;</span>
+        </span>
+      </a>
+    ))}
+  </div>
+
+  <p id="search-empty" class:list={['mt-8 text-[15px] text-[var(--muted)]', searchItems.length > 0 && 'hidden']}>
+    No matching dispatches found. Try a broader term like <code>unity</code> or <code>play-store</code>.
+  </p>
+
+  <script is:inline>
+    const input = document.getElementById('search-input');
+    const cards = Array.from(document.querySelectorAll('.search-card'));
+    const empty = document.getElementById('search-empty');
+
+    function filterCards() {
+      const q = (input?.value || '').trim().toLowerCase();
+      let shown = 0;
+      for (const card of cards) {
+        const match = !q || (card.dataset.search || '').includes(q);
+        card.style.display = match ? '' : 'none';
+        if (match) shown++;
+      }
+      if (empty) empty.classList.toggle('hidden', shown > 0);
+    }
+
+    input?.addEventListener('input', filterCards);
+  </script>
+</BaseLayout>

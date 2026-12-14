@@ -1,0 +1,4 @@
+# Cloudflare Pages outbound affiliate redirects (302)
+# Replace placeholder URLs with your real DigitalOcean referral / CJ affiliate and Unity Asset Store affiliate links.
+/go/digitalocean https://www.digitalocean.com/?refcode=YOUR_REFCODE 302
+/go/unity-assets https://assetstore.unity.com/?aid=YOUR_AFFILIATE_ID 302

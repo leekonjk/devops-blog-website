@@ -1,0 +1,81 @@
+---
+- name: Provision & Deploy DevForge 3-Tier Blog
+  hosts: blog_hosts
+  become: true
+
+  vars:
+    app_dir: /opt/devforge-blog
+    repo_url: "https://github.com/YOUR_USERNAME/devforge-blog.git"
+    repo_branch: main
+    enable_monitoring_profile: false
+
+  tasks:
+    - name: Install required packages (git, ufw, curl)
+      ansible.builtin.apt:
+        name:
+          - git
+          - ufw
+          - curl
+          - ca-certificates
+        state: present
+        update_cache: true
+
+    - name: Configure UFW firewall rules (SSH, HTTP, HTTPS)
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop:
+        - "22"
+        - "80"
+        - "443"
+
+    - name: Enable UFW firewall
+      community.general.ufw:
+        state: enabled
+        policy: deny
+
+    - name: Check if Docker is already installed
+      ansible.builtin.command: docker --version
+      register: docker_check
+      changed_when: false
+      failed_when: false
+
+    - name: Install Docker Engine using convenience script
+      ansible.builtin.shell: curl -fsSL https://get.docker.com | sh
+      when: docker_check.rc != 0
+
+    - name: Ensure Docker service is running
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Ensure deploy user belongs to docker group
+      ansible.builtin.user:
+        name: "{{ ansible_user | default('ubuntu') }}"
+        groups: docker
+        append: true
+
+    - name: Clone or update DevForge blog repository
+      ansible.builtin.git:
+        repo: "{{ repo_url }}"
+        dest: "{{ app_dir }}"
+        version: "{{ repo_branch }}"
+        update: true
+
+    - name: Copy .env.example to .env if missing
+      ansible.builtin.copy:
+        src: "{{ app_dir }}/.env.example"
+        dest: "{{ app_dir }}/.env"
+        remote_src: true
+        force: false
+        mode: "0600"
+
+    - name: Start 3-tier Docker Compose stack with Nginx edge proxy
+      ansible.builtin.command: >
+        docker compose --profile proxy
+        {{ '--profile monitoring' if enable_monitoring_profile else '' }}
+        up -d --build --remove-orphans
+      args:
+        chdir: "{{ app_dir }}"

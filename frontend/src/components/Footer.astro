@@ -1,0 +1,74 @@
+---
+import { AUTHOR_NAME, CATEGORIES, GITHUB_URL, SITE_TAGLINE, SITE_TITLE } from '../consts';
+
+const year = new Date().getFullYear();
+const categoryEntries = Object.entries(CATEGORIES);
+---
+
+<footer class="mt-20 border-t border-[var(--hairline)] bg-[#141413] text-[#d6d3cb]">
+  <div class="mx-auto max-w-[1240px] px-5 py-12 sm:px-8">
+    <div class="grid gap-10 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div>
+        <a href="/" class="inline-flex items-center gap-2.5 text-[17px] font-bold tracking-tight text-white">
+          <span
+            aria-hidden="true"
+            class="inline-flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] bg-[var(--accent)] font-mono text-[11px] font-bold text-white"
+          >
+            GD
+          </span>
+          <span>{SITE_TITLE}</span>
+        </a>
+        <p class="mt-3 max-w-xs text-[14.5px] leading-relaxed text-[#b5b1a8]">
+          {SITE_TAGLINE}. Technical dispatches written from production Unity builds and server deployments.
+        </p>
+      </div>
+
+      <div>
+        <p class="mb-3 text-[14px] font-semibold text-white">Topics</p>
+        <ul class="space-y-2 text-[14.5px]">
+          {categoryEntries.map(([slug, cat]) => (
+            <li>
+              <a href={`/category/${slug}`} class="text-[#c5c1b8] transition-colors hover:text-white">
+                {cat.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div>
+        <p class="mb-3 text-[14px] font-semibold text-white">Publication</p>
+        <ul class="space-y-2 text-[14.5px]">
+          <li><a href="/about" class="text-[#c5c1b8] transition-colors hover:text-white">About</a></li>
+          <li><a href="/contact" class="text-[#c5c1b8] transition-colors hover:text-white">Contact</a></li>
+          <li><a href="/privacy-policy" class="text-[#c5c1b8] transition-colors hover:text-white">Privacy Policy</a></li>
+          <li><a href="/affiliate-disclosure" class="text-[#c5c1b8] transition-colors hover:text-white">Affiliate Disclosure</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <p class="mb-3 text-[14px] font-semibold text-white">Subscribe</p>
+        <ul class="space-y-2 text-[14.5px]">
+          <li><a href="/rss.xml" class="text-[#c5c1b8] transition-colors hover:text-white">RSS Feed</a></li>
+          <li><a href="/feed.json" class="text-[#c5c1b8] transition-colors hover:text-white">JSON Feed</a></li>
+          <li><a href="/search" class="text-[#c5c1b8] transition-colors hover:text-white">Search Archive</a></li>
+          <li><a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" class="text-[#c5c1b8] transition-colors hover:text-white">GitHub</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="mt-10 flex flex-col justify-between gap-3 border-t border-white/10 pt-6 text-[13.5px] text-[#b5b1a8] sm:flex-row sm:items-center">
+      <p>Independent developer blog. Not affiliated with or sponsored by Unity Technologies or Google.</p>
+      <div class="flex flex-wrap items-center gap-4">
+        <button
+          type="button"
+          onclick="window.__openPrivacySettings && window.__openPrivacySettings()"
+          class="cursor-pointer border-none bg-transparent p-0 text-[13px] text-[#c5c1b8] underline hover:text-white"
+        >
+          EU Privacy &amp; Cookie Settings
+        </button>
+        <p class="font-mono text-[13px] tabular-nums">&copy; {year} {AUTHOR_NAME}</p>
+      </div>
+    </div>
+  </div>
+</footer>

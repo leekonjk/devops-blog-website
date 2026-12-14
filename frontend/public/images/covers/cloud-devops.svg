@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" fill="#131617"/>
+  <path d="M0 90h800M0 180h800M0 270h800M0 360h800M160 0v450M320 0v450M480 0v450M640 0v450" stroke="#ffffff" stroke-opacity="0.05"/>
+  <rect x="88" y="135" width="180" height="180" rx="8" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.18"/>
+  <text x="178" y="218" text-anchor="middle" fill="#ece9e2" font-family="monospace" font-size="16" font-weight="bold">Unity Client</text>
+  <text x="178" y="242" text-anchor="middle" fill="#9c988f" font-family="monospace" font-size="12">HTTPS / JSON</text>
+  <path d="M268 225h72M490 225h62" stroke="#e0534d" stroke-width="2.5"/>
+  <rect x="340" y="135" width="150" height="180" rx="8" fill="#1c2022" stroke="#e0534d" stroke-width="1.5"/>
+  <text x="415" y="218" text-anchor="middle" fill="#ffffff" font-family="monospace" font-size="16" font-weight="bold">Nginx TLS</text>
+  <text x="415" y="242" text-anchor="middle" fill="#e0534d" font-family="monospace" font-size="12">127.0.0.1:8080</text>
+  <rect x="552" y="110" width="160" height="230" rx="8" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.18"/>
+  <text x="632" y="160" text-anchor="middle" fill="#ece9e2" font-family="monospace" font-size="15" font-weight="bold">Docker API</text>
+  <rect x="576" y="184" width="112" height="34" rx="4" fill="#272c2f"/>
+  <text x="632" y="206" text-anchor="middle" fill="#9c988f" font-family="monospace" font-size="12">node:22-alpine</text>
+  <rect x="576" y="232" width="112" height="34" rx="4" fill="#272c2f"/>
+  <text x="632" y="254" text-anchor="middle" fill="#4ade80" font-family="monospace" font-size="12">USER appuser</text>
+  <rect x="576" y="280" width="112" height="34" rx="4" fill="#272c2f"/>
+  <text x="632" y="302" text-anchor="middle" fill="#9c988f" font-family="monospace" font-size="12">&lt; 140 MB</text>
+</svg>

@@ -1,0 +1,49 @@
+---
+import { CATEGORIES } from '../consts';
+import { formatDate, getPostCover, type BlogPost } from '../lib/api';
+
+interface Props {
+  posts: BlogPost[];
+}
+
+const { posts } = Astro.props;
+---
+
+{posts.length > 0 && (
+  <section aria-labelledby="related-posts-heading" class="mt-14 border-t border-[var(--hairline)] pt-8">
+    <h2 id="related-posts-heading" class="mb-5 text-[20px] font-bold text-[var(--ink)]">
+      More from {CATEGORIES[posts[0].data.category].label} &amp; Archive
+    </h2>
+    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {posts.map((post) => (
+        <a
+          href={`/blog/${post.id}`}
+          class="editorial-card group overflow-hidden"
+        >
+          <div class="thumb-zoom aspect-[16/9] overflow-hidden bg-[#141413]">
+            <img
+              src={getPostCover(post)}
+              alt={post.data.title}
+              width="800"
+              height="450"
+              class="h-full w-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <div class="p-4">
+            <span class="text-[11.5px] font-bold text-[var(--accent)]">
+              {CATEGORIES[post.data.category].label}
+            </span>
+            <h3 class="mt-1 text-[15px] font-semibold leading-snug text-[var(--ink)] group-hover:text-[var(--accent)]">
+              {post.data.title}
+            </h3>
+            <p class="mt-2 font-mono text-[11.5px] tabular-nums text-[var(--muted)]">
+              {formatDate(post.data.pubDate)}
+            </p>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+)}

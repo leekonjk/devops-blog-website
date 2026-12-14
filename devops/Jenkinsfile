@@ -1,0 +1,78 @@
+pipeline {
+  agent any
+
+  environment {
+    COMPOSE_PROJECT_NAME = 'devforge-blog'
+    REGISTRY             = 'ghcr.io'
+    IMAGE_PREFIX         = "${env.REGISTRY}/your-github-user/blog"
+  }
+
+  options {
+    disableConcurrentBuilds()
+    timestamps()
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+
+    stage('Verify Backend & Frontend') {
+      steps {
+        sh '''
+          cd backend && npm ci
+          for f in src/*.mjs; do node --check "$f"; done
+          cd ../frontend && npm ci && npm run check && npm run build
+        '''
+      }
+    }
+
+    stage('Docker Build') {
+      steps {
+        sh '''
+          docker compose build --parallel database backend frontend
+        '''
+      }
+    }
+
+    stage('Push Images (Optional)') {
+      when {
+        branch 'main'
+        expression { env.DOCKER_PUSH == 'true' }
+      }
+      steps {
+        sh '''
+          docker tag blog-database:latest "${IMAGE_PREFIX}-database:${GIT_COMMIT}"
+          docker tag blog-backend:latest "${IMAGE_PREFIX}-backend:${GIT_COMMIT}"
+          docker tag blog-frontend:latest "${IMAGE_PREFIX}-frontend:${GIT_COMMIT}"
+          docker push "${IMAGE_PREFIX}-database:${GIT_COMMIT}"
+          docker push "${IMAGE_PREFIX}-backend:${GIT_COMMIT}"
+          docker push "${IMAGE_PREFIX}-frontend:${GIT_COMMIT}"
+        '''
+      }
+    }
+
+    stage('Deploy Stack') {
+      when {
+        branch 'main'
+      }
+      steps {
+        sh '''
+          docker compose --profile proxy up -d --remove-orphans
+          docker compose ps
+        '''
+      }
+    }
+  }
+
+  post {
+    success {
+      echo 'Pipeline succeeded: 3-tier stack verified and updated.'
+    }
+    failure {
+      echo 'Pipeline failed: inspect build/deploy stage logs.'
+    }
+  }
+}

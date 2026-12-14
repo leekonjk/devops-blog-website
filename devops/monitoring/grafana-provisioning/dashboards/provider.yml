@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: DevForge Dashboards
+    orgId: 1
+    folder: DevForge
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /etc/grafana/provisioning/dashboards
