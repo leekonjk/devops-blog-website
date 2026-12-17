@@ -340,8 +340,8 @@
         DD_API_KEY: "{{ datadog_api_key }}"
         GRAFANA_ADMIN_PASSWORD: "{{ grafana_admin_password | default('change_grafana_password') }}"
 
-    - name: Restart Prometheus so new targets/token are picked up
-      ansible.builtin.command: docker restart obs-prometheus
+    - name: Restart Prometheus and Grafana so new targets, tokens and datasources load
+      ansible.builtin.command: docker restart obs-prometheus obs-grafana
       changed_when: false
 
 # Play 5: EC2 #1 — Jenkins + SonarQube + Trivy + Node + kubectl
