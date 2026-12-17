@@ -87,3 +87,4 @@ npm start
 - **Orchestration (Kubernetes):** `devops/k8s/` Kustomize manifests (`StatefulSet` DB, `Deployment` backend/frontend, readiness/liveness probes).
 - **Observability (Prometheus & Grafana):** `devops/monitoring/` scrape config + auto-provisioned Grafana dashboard.
 - **Trending News & FAQ Automation:** Built-in RSS polling (`STUDIO_POLL_MINUTES`) or optional `backend/n8n-workflow.json` watching Gaming, Unity, and DevOps feeds and generating FAQ-keyword-structured Markdown drafts.
+# devops-blog-website
