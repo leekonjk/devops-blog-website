@@ -127,6 +127,21 @@ pipeline {
               process.exit(1);
             })();
           '
+          # Selenium Chrome takes ~10-30s after "Started" before the Grid accepts sessions.
+          docker run --rm --network "${NET_NAME}" node:22-alpine node -e '
+            (async () => {
+              for (let i = 0; i < 60; i++) {
+                try {
+                  const r = await fetch("http://selenium:4444/wd/hub/status");
+                  const j = await r.json();
+                  if (j && j.value && j.value.ready) { console.log("Selenium Grid ready."); process.exit(0); }
+                } catch {}
+                await new Promise(res => setTimeout(res, 2000));
+              }
+              console.error("Selenium Grid did not become ready in time.");
+              process.exit(1);
+            })();
+          '
           docker run --rm --network "${NET_NAME}" \
             -v "${WORKSPACE}:/app" -w /app \
             -e BASE_URL="http://frontend-test:4321" \
