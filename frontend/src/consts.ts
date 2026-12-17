@@ -5,10 +5,10 @@ export const SITE_DESCRIPTION =
 export const SITE_DOMAIN = 'example.com';
 export const SITE_URL = `https://${SITE_DOMAIN}`;
 
-export const AUTHOR_NAME = 'Your Name';
+export const AUTHOR_NAME = 'Mustafa Riaz';
 export const AUTHOR_ROLE = 'Unity Game Developer & Software Engineer';
 export const CONTACT_EMAIL = 'hello@example.com';
-export const GITHUB_URL = 'https://github.com/yourusername';
+export const GITHUB_URL = 'https://github.com/leekonjk/devops-blog-website';
 
 export const CATEGORIES = {
   unity: {

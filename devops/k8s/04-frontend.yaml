@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: ghcr.io/YOUR_GITHUB_USER/blog-frontend:latest
+          image: ghcr.io/leekonjk/devops-blog-website-frontend:latest
           ports:
             - containerPort: 4321
               name: http

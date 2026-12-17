@@ -20,7 +20,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: ghcr.io/YOUR_GITHUB_USER/blog-backend:latest
+          image: ghcr.io/leekonjk/devops-blog-website-backend:latest
           ports:
             - containerPort: 4322
               name: http

@@ -82,7 +82,7 @@
   become: true
   vars:
     app_dir: /opt/devforge-blog
-    repo_url: "https://github.com/YOUR_USERNAME/YOUR_REPO.git"
+    repo_url: "https://github.com/leekonjk/devops-blog-website.git"
     repo_branch: main
   tasks:
     - name: Open K8s Ingress (80/443), API (6443) and Flannel/NodePort firewall rules

@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: ghcr.io/YOUR_GITHUB_USER/blog-database:latest
+          image: ghcr.io/leekonjk/devops-blog-website-database:latest
           ports:
             - containerPort: 5432
               name: postgres

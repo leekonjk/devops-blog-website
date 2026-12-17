@@ -9,7 +9,7 @@ pipeline {
   environment {
     COMPOSE_PROJECT_NAME = "devforge-test-${BUILD_NUMBER}"
     REGISTRY             = 'ghcr.io'
-    IMAGE_REPO           = "${env.REGISTRY}/${env.GHCR_OWNER ?: 'your-github-user'}/blog"
+    IMAGE_REPO           = "${env.REGISTRY}/${env.GHCR_OWNER ?: 'leekonjk'}/${env.GHCR_REPO ?: 'devops-blog-website'}"
     IMAGE_TAG            = "${env.GIT_COMMIT ? env.GIT_COMMIT.take(7) : 'latest'}"
   }
 
