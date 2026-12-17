@@ -8,6 +8,12 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4322
 
+# Security hardening for Trivy: patch Alpine packages and remove npm/yarn,
+# which the runtime never uses (CMD runs node directly) but which carry CVEs.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
+           /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY src ./src
