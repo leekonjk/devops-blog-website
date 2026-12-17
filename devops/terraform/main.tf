@@ -121,6 +121,14 @@ resource "aws_security_group" "ci_security" {
     cidr_blocks = var.admin_cidr_blocks
   }
 
+  ingress {
+    description = "node-exporter metrics for Prometheus on EC2 #4 (VPC only)"
+    from_port   = 9100
+    to_port     = 9100
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
+  }
+
   egress {
     from_port   = 0
     to_port     = 0

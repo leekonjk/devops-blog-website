@@ -1,9 +1,18 @@
 apiVersion: 1
 
+# Re-create the datasource with a fixed uid so every dashboard panel can reference it
+# ({"type":"prometheus","uid":"prometheus"}) and never shows "datasource not found".
+deleteDatasources:
+  - name: Prometheus
+    orgId: 1
+
 datasources:
   - name: Prometheus
+    uid: prometheus
     type: prometheus
     access: proxy
     url: http://prometheus:9090
     isDefault: true
     editable: false
+    jsonData:
+      timeInterval: 15s

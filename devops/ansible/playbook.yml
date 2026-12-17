@@ -184,6 +184,28 @@
       ansible.builtin.command: kubectl apply -f /opt/filebeat-daemonset.yaml
       changed_when: false
 
+    - name: Copy cluster monitoring exporters manifest
+      ansible.builtin.copy:
+        src: files/cluster-monitoring.yaml
+        dest: /opt/cluster-monitoring.yaml
+        mode: "0644"
+
+    - name: Apply node-exporter, kube-state-metrics, ingress metrics and scraper identity
+      ansible.builtin.command: kubectl apply -f /opt/cluster-monitoring.yaml
+      changed_when: false
+
+    - name: Read Prometheus scraper token (kubelet cAdvisor access)
+      ansible.builtin.shell: |
+        for i in $(seq 1 30); do
+          T="$(kubectl -n monitoring get secret prometheus-scraper-token -o jsonpath='{.data.token}' 2>/dev/null | base64 -d)"
+          if [ -n "$T" ]; then echo "$T"; exit 0; fi
+          sleep 2
+        done
+        exit 1
+      register: k8s_scrape_token
+      changed_when: false
+      no_log: true
+
     - name: Read K3s node join token
       ansible.builtin.slurp:
         src: /var/lib/rancher/k3s/server/node-token
@@ -239,6 +261,8 @@
         ufw allow 3000/tcp
         ufw allow 9090/tcp
         ufw allow from {{ vpc }} to any port 5000:5044 proto tcp
+        # Prometheus (Docker bridge) -> node-exporter on this host's network
+        ufw allow from 172.16.0.0/12 to any port 9100 proto tcp
         ufw --force enable
       changed_when: false
 
@@ -255,18 +279,56 @@
         mode: "0644"
       no_log: true
 
-    - name: Generate Prometheus scrape targets pointing to K3s nodes
+    - name: Write kubelet scraper token for Prometheus
       ansible.builtin.copy:
-        dest: "{{ obs_dir }}/prometheus-ec2-targets.yml"
+        dest: "{{ obs_dir }}/k8s-token"
+        content: "{{ hostvars[groups['k8s_master'][0]].k8s_scrape_token.stdout }}"
         mode: "0644"
-        content: |
-          - targets:
-              - "{{ hostvars[groups['k8s_master'][0]].private_ip }}:30432"
-              - "{{ hostvars[groups['k8s_worker'][0]].private_ip }}:30432"
-            labels:
-              service: blog-backend
-              tier: application
-              cluster: devforge-k3s
+      no_log: true
+
+    - name: Ensure Prometheus target directory exists
+      ansible.builtin.file:
+        path: "{{ obs_dir }}/targets"
+        state: directory
+        mode: "0755"
+
+    - name: Generate Prometheus scrape targets for every exporter
+      ansible.builtin.copy:
+        dest: "{{ obs_dir }}/targets/{{ item.file }}"
+        mode: "0644"
+        content: "{{ item.content | to_nice_yaml }}"
+      loop:
+        - file: backend.yml
+          content:
+            - targets: ["{{ master_ip }}:30432"]
+              labels: { service: blog-backend, tier: application, cluster: devforge-k3s }
+        - file: nodes.yml
+          content:
+            - targets: ["{{ hostvars[groups['ci_server'][0]].private_ip }}:9100"]
+              labels: { server: ci }
+            - targets: ["{{ master_ip }}:9100"]
+              labels: { server: k8s-master }
+            - targets: ["{{ worker_ip }}:9100"]
+              labels: { server: k8s-worker }
+            - targets: ["{{ private_ip }}:9100"]
+              labels: { server: observability }
+        - file: kube-state-metrics.yml
+          content:
+            - targets: ["{{ master_ip }}:30808"]
+              labels: { cluster: devforge-k3s }
+        - file: ingress-nginx.yml
+          content:
+            - targets: ["{{ master_ip }}:30254"]
+              labels: { cluster: devforge-k3s }
+        - file: kubelet.yml
+          content:
+            - targets: ["{{ master_ip }}:10250"]
+              labels: { node: k8s-master }
+            - targets: ["{{ worker_ip }}:10250"]
+              labels: { node: k8s-worker }
+      vars:
+        master_ip: "{{ hostvars[groups['k8s_master'][0]].private_ip }}"
+        worker_ip: "{{ hostvars[groups['k8s_worker'][0]].private_ip }}"
 
     - name: Launch Prometheus, Grafana & Logstash stack
       ansible.builtin.command: >
@@ -300,6 +362,7 @@
       ansible.builtin.shell: |
         ufw allow 8080/tcp
         ufw allow 9000/tcp
+        ufw allow from {{ hostvars[groups['observability'][0]].private_ip }} to any port 9100 proto tcp
         ufw --force enable
       changed_when: false
 

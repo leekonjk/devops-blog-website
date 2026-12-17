@@ -25,3 +25,5 @@ devops/k8s/*secrets*.yaml
 devops/monitoring/prometheus-ec2-targets.yml
 *.tfstate*
 devops/monitoring/metrics-token
+devops/monitoring/k8s-token
+devops/monitoring/targets/

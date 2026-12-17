@@ -1,0 +1,57 @@
+# Prometheus config for the 4-EC2 deployment (EC2 #4). The single-host docker-compose.yml
+# uses prometheus.yml instead. Target files in ./targets/ are written by Ansible.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels: { server: observability }
+
+  # Tier-2 backend /metrics (posts, subscribers, HTTP, DB). Scraped through ONE node only:
+  # both NodePorts reach the same pod, so two targets would duplicate every series.
+  - job_name: blog-backend
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/metrics-token
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/backend.yml]
+        refresh_interval: 30s
+
+  # CPU / RAM / disk / network of all 4 EC2 servers
+  - job_name: node-exporter
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/nodes.yml]
+        refresh_interval: 30s
+
+  # Deployments, pods, restarts and HPA replicas (autoscaling)
+  - job_name: kube-state-metrics
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/kube-state-metrics.yml]
+        refresh_interval: 30s
+
+  # Visitor traffic through the NGINX Ingress load balancer
+  - job_name: ingress-nginx
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/ingress-nginx.yml]
+        refresh_interval: 30s
+
+  # Per-pod CPU / memory from each node's kubelet (cAdvisor)
+  - job_name: kubelet-cadvisor
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    tls_config:
+      insecure_skip_verify: true
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/k8s-token
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/kubelet.yml]
+        refresh_interval: 30s
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: container_(cpu_usage_seconds_total|memory_working_set_bytes|network_receive_bytes_total|network_transmit_bytes_total|cpu_cfs_throttled_periods_total|cpu_cfs_periods_total)
+        action: keep

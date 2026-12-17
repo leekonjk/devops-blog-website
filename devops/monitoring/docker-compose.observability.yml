@@ -3,13 +3,33 @@ services:
     image: prom/prometheus:v3.2.1
     container_name: obs-prometheus
     restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
     volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./prometheus-ec2-targets.yml:/etc/prometheus/prometheus-ec2-targets.yml:ro
+      - ./prometheus.cluster.yml:/etc/prometheus/prometheus.yml:ro
+      - ./targets:/etc/prometheus/targets:ro
       - ./metrics-token:/etc/prometheus/metrics-token:ro
+      - ./k8s-token:/etc/prometheus/k8s-token:ro
       - prom_data:/prometheus
     ports:
       - "9090:9090"
+
+  # Host metrics of this server (CPU/RAM/disk/network); host network so it sees the real NICs
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.8.2
+    container_name: obs-node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=:9100
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker)($$|/)
+    volumes:
+      - /:/host:ro,rslave
 
   grafana:
     image: grafana/grafana-oss:11.5.2

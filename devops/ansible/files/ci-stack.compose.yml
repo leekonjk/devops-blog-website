@@ -37,6 +37,20 @@ services:
       - sonarqube_extensions:/opt/sonarqube/extensions
       - sonarqube_logs:/opt/sonarqube/logs
 
+  # Host metrics of the CI server, scraped by Prometheus on EC2 #4 (port 9100, VPC only)
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.8.2
+    container_name: ci-node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=:9100
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker)($$|/)
+    volumes:
+      - /:/host:ro,rslave
+
 volumes:
   sonarqube_data:
   sonarqube_extensions:
