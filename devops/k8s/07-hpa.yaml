@@ -1,3 +1,7 @@
+# Keeps average frontend CPU at or below ~60% of the requested CPU by adding pods early.
+# Target 50% leaves headroom, because the HPA reacts to load after it arrives (metrics
+# are ~15-30s behind). Scale-up has no delay; scale-down waits 60s so pods are not
+# removed between bursts of traffic.
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -9,11 +13,29 @@ spec:
     kind: Deployment
     name: blog-frontend
   minReplicas: 2
-  maxReplicas: 6
+  maxReplicas: 16
   metrics:
     - type: Resource
       resource:
         name: cpu
         target:
           type: Utilization
-          averageUtilization: 60
+          averageUtilization: 50
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 100        # can double the pod count...
+          periodSeconds: 15
+        - type: Pods
+          value: 4          # ...or add 4 pods, whichever is more, every 15s
+          periodSeconds: 15
+    scaleDown:
+      stabilizationWindowSeconds: 60
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 50
+          periodSeconds: 30
