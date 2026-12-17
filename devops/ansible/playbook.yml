@@ -133,12 +133,11 @@
         src: /etc/rancher/k3s/k3s.yaml
       register: k3s_kubeconfig_b64
 
-    - name: Clone repo on master so initial manifests can be applied
-      ansible.builtin.git:
-        repo: "{{ repo_url }}"
-        dest: "{{ app_dir }}"
-        version: "{{ repo_branch }}"
-      ignore_errors: true
+    - name: Copy Kubernetes manifests onto master
+      ansible.builtin.copy:
+        src: ../k8s/
+        dest: "{{ app_dir }}/devops/k8s/"
+        mode: "0644"
 
 # Play 4: EC2 #3 — K3s Worker Node joining Master
 - name: Join K3s Worker Node (EC2 #3)
