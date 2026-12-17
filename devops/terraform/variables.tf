@@ -13,13 +13,13 @@ variable "project_name" {
 variable "vpc_cidr" {
   description = "Isolated VPC CIDR"
   type        = string
-  default     = "10.42.0.0/16"
+  default     = "10.20.0.0/16" # must NOT overlap K3s pod CIDR 10.42.0.0/16 or service CIDR 10.43.0.0/16
 }
 
 variable "public_subnet_cidr" {
   description = "Public subnet CIDR"
   type        = string
-  default     = "10.42.1.0/24"
+  default     = "10.20.1.0/24"
 }
 
 variable "key_name" {

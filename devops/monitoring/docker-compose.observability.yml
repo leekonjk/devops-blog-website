@@ -6,6 +6,7 @@ services:
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus-ec2-targets.yml:/etc/prometheus/prometheus-ec2-targets.yml:ro
+      - ./metrics-token:/etc/prometheus/metrics-token:ro
       - prom_data:/prometheus
     ports:
       - "9090:9090"

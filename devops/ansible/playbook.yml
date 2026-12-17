@@ -1,5 +1,15 @@
 ---
-# Play 1: Base packages, UFW, and Docker on CI + Observability hosts
+# DevForge 4-EC2 DevOps cluster
+#
+# Play order matters: the K3s master generates the app secrets (incl. METRICS_TOKEN)
+# and kubeconfig that the observability and CI plays read afterwards.
+#
+# Optional extra-vars:
+#   -e ghcr_user=<github-user> -e ghcr_pull_token=<PAT with read:packages>
+#       -> creates an imagePullSecret so K3s can pull PRIVATE ghcr.io images
+#   -e grafana_admin_password=<pw>      (default: change_grafana_password)
+
+# Play 1: Base packages, UFW, Docker, swap
 - name: Common OS preparation across all 4 EC2 nodes
   hosts: all
   become: true
@@ -14,6 +24,7 @@
           - jq
           - ufw
           - gnupg
+          - openssl
         state: present
         update_cache: true
 
@@ -30,20 +41,178 @@
       when: "'ci_server' in group_names or 'observability' in group_names"
       changed_when: false
 
-# Play 2: EC2 #4 — Prometheus, Grafana, Logstash (+ optional Datadog)
+    # Jenkins + SonarQube + Docker builds + Selenium on 4 GB RAM will OOM without swap.
+    # Swap is NOT added to K3s nodes (kubelet refuses to start with swap on).
+    - name: Add swap file on CI & Observability nodes
+      ansible.builtin.shell: |
+        if ! swapon --show | grep -q /swapfile; then
+          fallocate -l {{ '4G' if 'ci_server' in group_names else '2G' }} /swapfile
+          chmod 600 /swapfile
+          mkswap /swapfile
+          swapon /swapfile
+          grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+          echo created
+        fi
+      register: swap_result
+      changed_when: "'created' in swap_result.stdout"
+      when: "'ci_server' in group_names or 'observability' in group_names"
+
+# Play 2: EC2 #2 — K3s Control Plane + NGINX Ingress Load Balancer + app secrets
+- name: Bootstrap K3s Master & Ingress Load Balancer (EC2 #2)
+  hosts: k8s_master
+  become: true
+  vars:
+    app_dir: /opt/devforge-blog
+    vpc: "{{ vpc_cidr | default('10.20.0.0/16') }}"
+    obs_private_ip: "{{ hostvars[groups['observability'][0]].private_ip }}"
+  tasks:
+    - name: Open Ingress (80/443), API (6443), VPC and K3s pod/service CIDRs
+      ansible.builtin.shell: |
+        ufw allow 80/tcp
+        ufw allow 443/tcp
+        ufw allow 6443/tcp
+        ufw allow from {{ vpc }}
+        ufw allow from 10.42.0.0/16
+        ufw allow from 10.43.0.0/16
+        ufw --force enable
+      changed_when: false
+
+    - name: Install K3s Server (Traefik disabled so NGINX Ingress acts as LB)
+      ansible.builtin.shell: |
+        if ! systemctl is-active --quiet k3s; then
+          curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --disable traefik --node-ip {{ private_ip }} --tls-san {{ private_ip }} --tls-san {{ ansible_host }} --write-kubeconfig-mode 644" sh -
+        fi
+      changed_when: false
+
+    - name: Wait for K3s node readiness
+      ansible.builtin.command: kubectl get nodes
+      register: k3s_nodes
+      retries: 15
+      delay: 5
+      until: k3s_nodes.rc == 0
+      changed_when: false
+
+    - name: Install NGINX Ingress Controller (K3s ServiceLB on 80/443)
+      ansible.builtin.shell: |
+        kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.12.1/deploy/static/provider/cloud/deploy.yaml
+      changed_when: false
+
+    - name: Create devforge namespace
+      ansible.builtin.shell: kubectl get ns devforge >/dev/null 2>&1 || kubectl create ns devforge
+      changed_when: false
+
+    - name: Create/refresh blog-config ConfigMap (site URL = load balancer IP)
+      ansible.builtin.shell: |
+        kubectl -n devforge create configmap blog-config \
+          --from-literal=POSTGRES_DB=blogdb \
+          --from-literal=POSTGRES_USER=bloguser \
+          --from-literal=SITE_URL=http://{{ ansible_host }} \
+          --from-literal=PUBLIC_SITE_URL=http://{{ ansible_host }} \
+          --from-literal=STUDIO_POLL_MINUTES=0 \
+          --dry-run=client -o yaml | kubectl apply -f -
+      changed_when: false
+
+    - name: Generate blog-secrets once with random values (never overwritten)
+      ansible.builtin.shell: |
+        set -e
+        if ! kubectl -n devforge get secret blog-secrets >/dev/null 2>&1; then
+          PG="$(openssl rand -hex 16)"
+          kubectl -n devforge create secret generic blog-secrets \
+            --from-literal=POSTGRES_PASSWORD="$PG" \
+            --from-literal=DATABASE_URL="postgres://bloguser:${PG}@blog-database:5432/blogdb" \
+            --from-literal=BETTER_AUTH_SECRET="$(openssl rand -hex 32)" \
+            --from-literal=JWT_SECRET="$(openssl rand -hex 32)" \
+            --from-literal=N8N_WEBHOOK_SECRET="$(openssl rand -hex 24)" \
+            --from-literal=METRICS_TOKEN="$(openssl rand -hex 24)"
+          echo created
+        fi
+      register: secret_result
+      changed_when: "'created' in secret_result.stdout"
+      no_log: true
+
+    - name: Read METRICS_TOKEN for Prometheus on EC2 #4
+      ansible.builtin.shell: kubectl -n devforge get secret blog-secrets -o jsonpath='{.data.METRICS_TOKEN}' | base64 -d
+      register: metrics_token
+      changed_when: false
+      no_log: true
+
+    - name: Create GHCR imagePullSecret for private images (optional)
+      ansible.builtin.shell: |
+        kubectl -n devforge create secret docker-registry ghcr-pull \
+          --docker-server=ghcr.io \
+          --docker-username='{{ ghcr_user }}' \
+          --docker-password='{{ ghcr_pull_token }}' \
+          --dry-run=client -o yaml | kubectl apply -f -
+        kubectl -n devforge patch serviceaccount default -p '{"imagePullSecrets":[{"name":"ghcr-pull"}]}'
+      when: (ghcr_user | default('')) | length > 0 and (ghcr_pull_token | default('')) | length > 0
+      changed_when: false
+      no_log: true
+
+    - name: Render Filebeat DaemonSet (ships pod logs to Logstash on EC2 #4)
+      ansible.builtin.template:
+        src: files/filebeat-daemonset.yaml.j2
+        dest: /opt/filebeat-daemonset.yaml
+        mode: "0644"
+
+    - name: Apply Filebeat DaemonSet
+      ansible.builtin.command: kubectl apply -f /opt/filebeat-daemonset.yaml
+      changed_when: false
+
+    - name: Read K3s node join token
+      ansible.builtin.slurp:
+        src: /var/lib/rancher/k3s/server/node-token
+      register: k3s_token_b64
+
+    - name: Read K3s kubeconfig (loopback IP is rewritten for Jenkins later)
+      ansible.builtin.slurp:
+        src: /etc/rancher/k3s/k3s.yaml
+      register: k3s_kubeconfig_b64
+
+    - name: Copy Kubernetes manifests onto master
+      ansible.builtin.copy:
+        src: ../k8s/
+        dest: "{{ app_dir }}/devops/k8s/"
+        mode: "0644"
+
+# Play 3: EC2 #3 — K3s Worker Node joining Master
+- name: Join K3s Worker Node (EC2 #3)
+  hosts: k8s_worker
+  become: true
+  vars:
+    vpc: "{{ vpc_cidr | default('10.20.0.0/16') }}"
+  tasks:
+    - name: Allow Ingress, VPC and K3s pod/service CIDRs
+      ansible.builtin.shell: |
+        ufw allow 80/tcp
+        ufw allow 443/tcp
+        ufw allow from {{ vpc }}
+        ufw allow from 10.42.0.0/16
+        ufw allow from 10.43.0.0/16
+        ufw --force enable
+      changed_when: false
+
+    - name: Install K3s Agent connected to EC2 #2 Master
+      ansible.builtin.shell: |
+        if ! systemctl is-active --quiet k3s-agent; then
+          curl -sfL https://get.k3s.io | K3S_URL="https://{{ hostvars[groups['k8s_master'][0]].private_ip }}:6443" K3S_TOKEN="{{ (hostvars[groups['k8s_master'][0]].k3s_token_b64.content | b64decode).strip() }}" INSTALL_K3S_EXEC="agent --node-ip {{ private_ip }}" sh -
+        fi
+      changed_when: false
+
+# Play 4: EC2 #4 — Prometheus, Grafana, Logstash (+ optional Datadog)
 - name: Configure EC2 #4 Observability Server
   hosts: observability
   become: true
   vars:
     obs_dir: /opt/devforge-observability
+    vpc: "{{ vpc_cidr | default('10.20.0.0/16') }}"
     enable_datadog: false
     datadog_api_key: ""
   tasks:
-    - name: Open Grafana, Prometheus, and VPC Logstash firewall ports
+    - name: Open Grafana, Prometheus, and VPC-only Logstash firewall ports
       ansible.builtin.shell: |
         ufw allow 3000/tcp
         ufw allow 9090/tcp
-        ufw allow from 10.42.0.0/16 to any port 5000:5044 proto tcp
+        ufw allow from {{ vpc }} to any port 5000:5044 proto tcp
         ufw --force enable
       changed_when: false
 
@@ -52,6 +221,13 @@
         src: ../monitoring/
         dest: "{{ obs_dir }}/"
         mode: "0644"
+
+    - name: Write backend /metrics bearer token for Prometheus
+      ansible.builtin.copy:
+        dest: "{{ obs_dir }}/metrics-token"
+        content: "{{ hostvars[groups['k8s_master'][0]].metrics_token.stdout }}"
+        mode: "0644"
+      no_log: true
 
     - name: Generate Prometheus scrape targets pointing to K3s nodes
       ansible.builtin.copy:
@@ -75,88 +251,10 @@
         chdir: "{{ obs_dir }}"
       environment:
         DD_API_KEY: "{{ datadog_api_key }}"
+        GRAFANA_ADMIN_PASSWORD: "{{ grafana_admin_password | default('change_grafana_password') }}"
 
-# Play 3: EC2 #2 — K3s Control Plane + NGINX Ingress Load Balancer
-- name: Bootstrap K3s Master & Ingress Load Balancer (EC2 #2)
-  hosts: k8s_master
-  become: true
-  vars:
-    app_dir: /opt/devforge-blog
-    repo_url: "https://github.com/leekonjk/devops-blog-website.git"
-    repo_branch: main
-  tasks:
-    - name: Open K8s Ingress (80/443), API (6443) and Flannel/NodePort firewall rules
-      ansible.builtin.shell: |
-        ufw allow 80/tcp
-        ufw allow 443/tcp
-        ufw allow 6443/tcp
-        ufw allow from 10.42.0.0/16
-        ufw --force enable
-      changed_when: false
-
-    - name: Install K3s Server (Traefik disabled so NGINX Ingress acts as LB)
-      ansible.builtin.shell: |
-        if ! systemctl is-active --quiet k3s; then
-          curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --disable traefik --tls-san {{ private_ip }} --tls-san {{ ansible_host }} --write-kubeconfig-mode 644" sh -
-        fi
-      changed_when: false
-
-    - name: Wait for K3s node readiness
-      ansible.builtin.command: kubectl get nodes
-      register: k3s_nodes
-      retries: 15
-      delay: 5
-      until: k3s_nodes.rc == 0
-      changed_when: false
-
-    - name: Install NGINX Ingress Controller (K3s ServiceLB on 80/443)
-      ansible.builtin.shell: |
-        kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.12.1/deploy/static/provider/cloud/deploy.yaml
-      changed_when: false
-
-    - name: Configure Filebeat / Logstash forwarder on K3s master
-      ansible.builtin.copy:
-        dest: /opt/forward-logs.sh
-        mode: "0755"
-        content: |
-          #!/usr/bin/env bash
-          # Streams K3s container logs to EC2 #4 Logstash TCP 5000
-          exec > >(nc -q 0 {{ hostvars[groups['observability'][0]].private_ip }} 5000 || true)
-
-    - name: Read K3s node join token
-      ansible.builtin.slurp:
-        src: /var/lib/rancher/k3s/server/node-token
-      register: k3s_token_b64
-
-    - name: Read K3s kubeconfig and rewrite loopback IP to master private_ip
-      ansible.builtin.slurp:
-        src: /etc/rancher/k3s/k3s.yaml
-      register: k3s_kubeconfig_b64
-
-    - name: Copy Kubernetes manifests onto master
-      ansible.builtin.copy:
-        src: ../k8s/
-        dest: "{{ app_dir }}/devops/k8s/"
-        mode: "0644"
-
-# Play 4: EC2 #3 — K3s Worker Node joining Master
-- name: Join K3s Worker Node (EC2 #3)
-  hosts: k8s_worker
-  become: true
-  tasks:
-    - name: Allow intra-VPC K8s cluster traffic
-      ansible.builtin.shell: |
-        ufw allow 80/tcp
-        ufw allow 443/tcp
-        ufw allow from 10.42.0.0/16
-        ufw --force enable
-      changed_when: false
-
-    - name: Install K3s Agent connected to EC2 #2 Master
-      ansible.builtin.shell: |
-        if ! systemctl is-active --quiet k3s-agent; then
-          curl -sfL https://get.k3s.io | K3S_URL="https://{{ hostvars[groups['k8s_master'][0]].private_ip }}:6443" K3S_TOKEN="{{ (hostvars[groups['k8s_master'][0]].k3s_token_b64.content | b64decode).strip() }}" sh -
-        fi
+    - name: Restart Prometheus so new targets/token are picked up
+      ansible.builtin.command: docker restart obs-prometheus
       changed_when: false
 
 # Play 5: EC2 #1 — Jenkins + SonarQube + Trivy + Node + kubectl
@@ -177,22 +275,6 @@
         ufw allow 8080/tcp
         ufw allow 9000/tcp
         ufw --force enable
-      changed_when: false
-
-    - name: Install Node.js 22, Trivy, and kubectl for Jenkins pipelines
-      ansible.builtin.shell: |
-        if ! command -v node >/dev/null 2>&1; then
-          curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-          apt-get install -y nodejs
-        fi
-        if ! command -v trivy >/dev/null 2>&1; then
-          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
-        fi
-        if ! command -v kubectl >/dev/null 2>&1; then
-          curl -LO "https://dl.k8s.io/release/$(curl -Ls https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-          install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
-          rm -f kubectl
-        fi
       changed_when: false
 
     - name: Ensure CI and kubeconfig directories exist
@@ -224,3 +306,28 @@
       ansible.builtin.command: docker compose up -d --build
       args:
         chdir: "{{ ci_dir }}"
+
+    - name: Wait for Jenkins to finish first start
+      ansible.builtin.wait_for:
+        path: /var/jenkins_home/config.xml
+        timeout: 300
+
+    # Jenkins deletes this file once the setup wizard is done, so re-runs skip it
+    - name: Check for Jenkins initial admin password
+      ansible.builtin.stat:
+        path: /var/jenkins_home/secrets/initialAdminPassword
+      register: jenkins_pw_file
+
+    - name: Read Jenkins initial admin password
+      ansible.builtin.slurp:
+        src: /var/jenkins_home/secrets/initialAdminPassword
+      register: jenkins_pw
+      when: jenkins_pw_file.stat.exists
+
+    - name: Show where to log in next
+      ansible.builtin.debug:
+        msg:
+          - "Jenkins:   http://{{ ansible_host }}:8080  (initial admin password: {{ (jenkins_pw.content | b64decode | trim) if jenkins_pw_file.stat.exists else 'already set up' }})"
+          - "SonarQube: http://{{ ansible_host }}:9000  (admin / admin, change on first login)"
+          - "Grafana:   http://{{ hostvars[groups['observability'][0]].ansible_host }}:3000"
+          - "Blog (LB): http://{{ hostvars[groups['k8s_master'][0]].ansible_host }}"

@@ -7,7 +7,7 @@
 | **Control Node (Laptop)** | Terraform, Ansible, Load Test Bot (`tests/load/bot-stress.mjs`) | Outbound SSH (`22`) & HTTP (`80`) | Local CLI |
 | **EC2 #1 — CI & Security** | Jenkins LTS, SonarQube LTS, Docker, Trivy, Selenium Chrome, VirusTotal | `22`, `8080`, `9000` | Terraform + Ansible |
 | **EC2 #2 — K3s Master + LB** | K3s Server, NGINX Ingress Load Balancer, Blog Pods, `HPA`, `NetworkPolicy` | `80`, `443`, `6443` (admin/CI) | Terraform + Ansible |
-| **EC2 #3 — K3s Worker** | K3s Agent, Replica Blog Pods | Cluster VPC (`10.42.0.0/16`) | Terraform + Ansible |
+| **EC2 #3 — K3s Worker** | K3s Agent, Replica Blog Pods | Cluster VPC (`10.20.0.0/16`), pods `10.42.0.0/16` | Terraform + Ansible |
 | **EC2 #4 — Observability** | Prometheus (`9090`), Grafana (`3000`), Logstash (`5000`/`5044`), optional Datadog | `22`, `3000`, `9090`, VPC `5000-5044` | Terraform + Ansible |
 
 ## 2. Public vs Protected API Surface

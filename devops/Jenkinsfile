@@ -6,6 +6,12 @@ pipeline {
     timestamps()
   }
 
+  // Jenkins on EC2 #1 is firewalled to your IP, so GitHub webhooks can't reach it.
+  // Poll GitHub every 2 minutes instead (takes effect after the first manual "Build Now").
+  triggers {
+    pollSCM('H/2 * * * *')
+  }
+
   environment {
     COMPOSE_PROJECT_NAME = "devforge-test-${BUILD_NUMBER}"
     REGISTRY             = 'ghcr.io'
@@ -62,7 +68,22 @@ pipeline {
 
     stage('Security: VirusTotal Hash Verification') {
       steps {
-        sh 'node scripts/virustotal-scan.mjs'
+        script {
+          // Optional Jenkins "Secret text" credential with ID virustotal-api-key.
+          // Without it the script still prints the SHA-256 manifest but skips the VirusTotal lookup.
+          try {
+            withCredentials([string(credentialsId: 'virustotal-api-key', variable: 'VT_API_KEY')]) {
+              sh 'node scripts/virustotal-scan.mjs'
+            }
+          } catch (err) {
+            if (err.toString().contains('virustotal-api-key')) {
+              echo 'virustotal-api-key credential not found: running hash manifest only.'
+              sh 'node scripts/virustotal-scan.mjs'
+            } else {
+              throw err
+            }
+          }
+        }
       }
     }
 
@@ -79,8 +100,11 @@ pipeline {
     stage('Security: Trivy Image Scan') {
       steps {
         sh '''
-          trivy image --severity CRITICAL --exit-code 1 "${IMAGE_REPO}-backend:${IMAGE_TAG}"
-          trivy image --severity CRITICAL --exit-code 1 "${IMAGE_REPO}-frontend:${IMAGE_TAG}"
+          # Gate on fixable CRITICAL CVEs in our app images; report-only for the Postgres base image
+          for tier in backend frontend; do
+            trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 "${IMAGE_REPO}-${tier}:${IMAGE_TAG}"
+          done
+          trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 "${IMAGE_REPO}-database:${IMAGE_TAG}"
         '''
       }
     }
@@ -141,11 +165,16 @@ pipeline {
       }
       steps {
         sh '''
+          if ! kubectl -n devforge get secret blog-secrets >/dev/null 2>&1; then
+            echo "blog-secrets missing in namespace devforge: re-run the Ansible playbook (it creates them)."
+            exit 1
+          fi
           kubectl apply -k devops/k8s/
           kubectl -n devforge set image deployment/blog-backend  backend="${IMAGE_REPO}-backend:${IMAGE_TAG}"
           kubectl -n devforge set image deployment/blog-frontend frontend="${IMAGE_REPO}-frontend:${IMAGE_TAG}"
-          kubectl -n devforge rollout status deployment/blog-backend  --timeout=120s
-          kubectl -n devforge rollout status deployment/blog-frontend --timeout=120s
+          kubectl -n devforge rollout status statefulset/blog-database --timeout=300s
+          kubectl -n devforge rollout status deployment/blog-backend  --timeout=300s
+          kubectl -n devforge rollout status deployment/blog-frontend --timeout=300s
           kubectl -n devforge get pods -o wide
         '''
       }

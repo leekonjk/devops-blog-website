@@ -1,4 +1,6 @@
-# Copy to 01-secrets.local.yaml (gitignored) or create via kubectl create secret generic
+# Reference only. On the AWS cluster, devops/ansible/playbook.yml creates blog-config and
+# blog-secrets with random values; applying this file there would overwrite them.
+# Use it only for a local/test cluster (copy to 01-secrets.local.yaml, which is gitignored).
 apiVersion: v1
 kind: ConfigMap
 metadata:

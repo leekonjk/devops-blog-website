@@ -9,5 +9,6 @@ resources:
   - 05-ingress.yaml
   - 06-networkpolicy.yaml
   - 07-hpa.yaml
-# Before running `kubectl apply -k devops/k8s/`, copy 01-config.example.yaml -> 01-secrets.yaml
-# and apply it (or create `blog-config` & `blog-secrets` out-of-band) after replacing placeholder secrets.
+# blog-config (ConfigMap) and blog-secrets (Secret) are created by the Ansible playbook
+# with random values. Do NOT apply 01-config.example.yaml on the cluster: it would overwrite
+# the generated DB password and the Prometheus METRICS_TOKEN.

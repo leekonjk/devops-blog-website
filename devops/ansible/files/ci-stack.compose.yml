@@ -6,6 +6,14 @@ services:
     container_name: ci-jenkins
     user: root
     restart: unless-stopped
+    environment:
+      # Read by devops/Jenkinsfile. Without these, the Sonar/push/deploy stages are skipped.
+      SONAR_HOST_URL: ${SONAR_HOST_URL:-http://localhost:9000}
+      DOCKER_PUSH: ${DOCKER_PUSH:-true}
+      K8S_DEPLOY: ${K8S_DEPLOY:-true}
+      GHCR_OWNER: ${GHCR_OWNER:-leekonjk}
+      GHCR_REPO: ${GHCR_REPO:-devops-blog-website}
+      JAVA_OPTS: "-Xmx768m"
     ports:
       - "8080:8080"
       - "50000:50000"

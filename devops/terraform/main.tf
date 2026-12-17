@@ -339,5 +339,6 @@ resource "local_file" "ansible_inventory" {
     ansible_user=ubuntu
     ansible_ssh_private_key_file=${var.ansible_ssh_key_path}
     ansible_python_interpreter=/usr/bin/python3
+    vpc_cidr=${var.vpc_cidr}
   EOT
 }
