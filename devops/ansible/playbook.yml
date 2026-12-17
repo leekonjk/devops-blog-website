@@ -261,7 +261,6 @@
         ufw allow 3000/tcp
         ufw allow 9090/tcp
         ufw allow from {{ vpc }} to any port 5000:5044 proto tcp
-        # Prometheus (Docker bridge) -> node-exporter on this host's network
         ufw allow from 172.16.0.0/12 to any port 9100 proto tcp
         ufw --force enable
       changed_when: false
