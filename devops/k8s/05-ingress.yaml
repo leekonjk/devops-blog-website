@@ -11,6 +11,15 @@ spec:
   rules:
     - http:
         paths:
+          # Same frontend as "/"; a separate rule only so NGINX metrics label
+          # search traffic path="/search" (Grafana: "Search traffic" row).
+          - path: /search
+            pathType: Prefix
+            backend:
+              service:
+                name: blog-frontend
+                port:
+                  number: 80
           - path: /
             pathType: Prefix
             backend:
