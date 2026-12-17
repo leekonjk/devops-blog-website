@@ -204,6 +204,7 @@
       loop:
         - "{{ ci_dir }}"
         - /opt/k3s-kubeconfig
+        - /var/jenkins_home
 
     - name: Write K3s kubeconfig into Jenkins mount
       ansible.builtin.copy:
@@ -211,13 +212,16 @@
         mode: "0600"
         content: "{{ (hostvars[groups['k8s_master'][0]].k3s_kubeconfig_b64.content | b64decode) | replace('127.0.0.1', hostvars[groups['k8s_master'][0]].private_ip) }}"
 
-    - name: Copy Jenkins + SonarQube compose definition
+    - name: Copy Jenkins Dockerfile & CI compose definition
       ansible.builtin.copy:
-        src: files/ci-stack.compose.yml
-        dest: "{{ ci_dir }}/docker-compose.yml"
+        src: "{{ item.src }}"
+        dest: "{{ ci_dir }}/{{ item.dest }}"
         mode: "0644"
+      loop:
+        - { src: files/Dockerfile.jenkins, dest: Dockerfile.jenkins }
+        - { src: files/ci-stack.compose.yml, dest: docker-compose.yml }
 
-    - name: Start Jenkins & SonarQube containers
-      ansible.builtin.command: docker compose up -d
+    - name: Build and start Jenkins & SonarQube containers
+      ansible.builtin.command: docker compose up -d --build
       args:
         chdir: "{{ ci_dir }}"

@@ -9,14 +9,19 @@ pipeline {
   environment {
     COMPOSE_PROJECT_NAME = "devforge-test-${BUILD_NUMBER}"
     REGISTRY             = 'ghcr.io'
-    IMAGE_REPO           = "${env.REGISTRY}/${env.GHCR_OWNER ?: 'leekonjk'}/${env.GHCR_REPO ?: 'devops-blog-website'}"
-    IMAGE_TAG            = "${env.GIT_COMMIT ? env.GIT_COMMIT.take(7) : 'latest'}"
+    GHCR_OWNER           = "${env.GHCR_OWNER ?: 'leekonjk'}"
+    GHCR_REPO            = "${env.GHCR_REPO ?: 'devops-blog-website'}"
+    IMAGE_REPO           = "${env.REGISTRY}/${env.GHCR_OWNER}/${env.GHCR_REPO}"
   }
 
   stages {
     stage('Checkout') {
       steps {
-        checkout scm
+        script {
+          def scmVars = checkout scm
+          env.IMAGE_TAG = (scmVars.GIT_COMMIT ?: env.GIT_COMMIT ?: 'latest').take(7)
+          env.IS_MAIN   = ((scmVars.GIT_BRANCH ?: env.BRANCH_NAME ?: 'main').endsWith('main')).toString()
+        }
       }
     }
 
@@ -37,15 +42,11 @@ pipeline {
       steps {
         withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
           sh '''
-            if command -v sonar-scanner >/dev/null 2>&1; then
-              sonar-scanner -Dsonar.host.url="${SONAR_HOST_URL}" -Dsonar.token="${SONAR_TOKEN}"
-            else
-              docker run --rm --network host \
-                -e SONAR_HOST_URL="${SONAR_HOST_URL}" \
-                -e SONAR_TOKEN="${SONAR_TOKEN}" \
-                -v "${WORKSPACE}:/usr/src" \
-                sonarsource/sonar-scanner-cli
-            fi
+            docker run --rm --network host \
+              -e SONAR_HOST_URL="${SONAR_HOST_URL}" \
+              -e SONAR_TOKEN="${SONAR_TOKEN}" \
+              -v "${WORKSPACE}:/usr/src" \
+              sonarsource/sonar-scanner-cli
           '''
         }
       }
@@ -54,11 +55,7 @@ pipeline {
     stage('Security: Trivy FS Scan') {
       steps {
         sh '''
-          if command -v trivy >/dev/null 2>&1; then
-            trivy fs --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 0 .
-          else
-            echo "trivy binary not installed on agent; skipping FS scan"
-          fi
+          trivy fs --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 0 .
         '''
       }
     }
@@ -82,10 +79,8 @@ pipeline {
     stage('Security: Trivy Image Scan') {
       steps {
         sh '''
-          if command -v trivy >/dev/null 2>&1; then
-            trivy image --severity CRITICAL --exit-code 1 "${IMAGE_REPO}-backend:${IMAGE_TAG}"
-            trivy image --severity CRITICAL --exit-code 1 "${IMAGE_REPO}-frontend:${IMAGE_TAG}"
-          fi
+          trivy image --severity CRITICAL --exit-code 1 "${IMAGE_REPO}-backend:${IMAGE_TAG}"
+          trivy image --severity CRITICAL --exit-code 1 "${IMAGE_REPO}-frontend:${IMAGE_TAG}"
         '''
       }
     }
@@ -94,14 +89,25 @@ pipeline {
       steps {
         sh '''
           docker compose -p "${COMPOSE_PROJECT_NAME}" -f docker-compose.test.yml up -d --build
-          for i in $(seq 1 30); do
-            if curl -sf http://127.0.0.1:14321/healthz?ready=1 >/dev/null; then
-              break
-            fi
-            sleep 2
-          done
-          BASE_URL="http://frontend-test:4321" SELENIUM_URL="http://127.0.0.1:14444/wd/hub" \
-            node tests/e2e/selenium-smoke.mjs
+          NET_NAME="${COMPOSE_PROJECT_NAME}_default"
+          docker run --rm --network "${NET_NAME}" node:22-alpine node -e '
+            (async () => {
+              for (let i = 0; i < 40; i++) {
+                try {
+                  const r = await fetch("http://frontend-test:4321/healthz?ready=1");
+                  if (r.status === 200) process.exit(0);
+                } catch {}
+                await new Promise(res => setTimeout(res, 2000));
+              }
+              console.error("Test stack did not become ready in time.");
+              process.exit(1);
+            })();
+          '
+          docker run --rm --network "${NET_NAME}" \
+            -v "${WORKSPACE}:/app" -w /app \
+            -e BASE_URL="http://frontend-test:4321" \
+            -e SELENIUM_URL="http://selenium:4444/wd/hub" \
+            node:22-alpine node tests/e2e/selenium-smoke.mjs
         '''
       }
       post {
@@ -113,8 +119,7 @@ pipeline {
 
     stage('Push Images to Registry') {
       when {
-        branch 'main'
-        expression { env.DOCKER_PUSH == 'true' }
+        expression { env.IS_MAIN == 'true' && env.DOCKER_PUSH == 'true' }
       }
       steps {
         withCredentials([usernamePassword(credentialsId: 'registry-creds', usernameVariable: 'REG_USER', passwordVariable: 'REG_PASS')]) {
@@ -132,8 +137,7 @@ pipeline {
 
     stage('Deploy to Kubernetes Cluster') {
       when {
-        branch 'main'
-        expression { env.K8S_DEPLOY == 'true' }
+        expression { env.IS_MAIN == 'true' && env.K8S_DEPLOY == 'true' }
       }
       steps {
         sh '''
@@ -150,7 +154,7 @@ pipeline {
 
   post {
     success {
-      echo "Pipeline succeeded for build tag ${IMAGE_TAG}."
+      echo "Pipeline succeeded for image tag ${IMAGE_TAG}."
     }
     failure {
       echo 'Pipeline failed — check SonarQube, Trivy, Selenium, or Kubernetes rollout logs.'

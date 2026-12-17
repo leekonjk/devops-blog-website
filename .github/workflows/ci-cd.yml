@@ -1,10 +1,9 @@
-name: DevForge 3-Tier CI/CD
+name: DevForge 3-Tier CI/CD (Manual Backup)
 
+# Disabled automatic runs on push because Jenkins (devops/Jenkinsfile) is the primary CI/CD pipeline.
+# Click "Run workflow" in GitHub Actions anytime if you want to demo GitHub Actions too.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -38,7 +37,7 @@ jobs:
         working-directory: backend
         run: |
           for f in src/*.mjs; do node --check "$f"; done
-          node --input-type=module -e "import { runSeoAudit } from './src/seo.mjs'; const r = runSeoAudit({ title: 'Fix Unity Android API 37 Build Error Cleanly', description: 'Fix Unity Android API 37 Gradle build failures cleanly with updated SDK settings, IL2CPP flags, and working manifest steps.', body: 'Unity Android API 37 builds fail with duplicate manifest attributes unless targetSdkVersion matches Gradle.\n\n## Root Cause\n\nCheck [build guide](/category/unity/).\n\n## Working Fix\n\n\`\`\`csharp\n// ok\n\`\`\`\n\n## FAQ\n\n### How to fix API 37 manifest merge errors?\n\nAlign targetSdkVersion.\n\n### Does this break IL2CPP?\n\nNo.\n' }); if (r.score < 85) throw new Error('SEO audit smoke score too low: ' + r.score);"
+          node --input-type=module -e "import { runSeoAudit } from './src/seo.mjs'; const r = runSeoAudit({ title: 'Fix Unity Android API 37 Build Error Cleanly', description: 'Fix Unity Android API 37 Gradle build failures cleanly using updated SDK flags, IL2CPP configuration settings, and verified manifest steps today.', body: 'Unity Android API 37 builds fail with duplicate manifest attributes unless targetSdkVersion matches Gradle.\n\n## Root Cause\n\nCheck [build guide](/category/unity/).\n\n## Working Fix\n\n\`\`\`csharp\n// ok\n\`\`\`\n\n## FAQ\n\n### How to fix API 37 manifest merge errors?\n\nAlign targetSdkVersion.\n\n### Does this break IL2CPP?\n\nNo.\n' }); const faq = r.checks.find(c => c.id === 'faq-section'); if (r.score < 85 || faq?.status !== 'pass') throw new Error('SEO audit smoke failed: score=' + r.score + ' faq=' + faq?.status);"
 
       - name: Install frontend dependencies
         working-directory: frontend
