@@ -8,6 +8,9 @@
 #   -e ghcr_user=<github-user> -e ghcr_pull_token=<PAT with read:packages>
 #       -> creates an imagePullSecret so K3s can pull PRIVATE ghcr.io images
 #   -e grafana_admin_password=<pw>      (default: change_grafana_password)
+#   -e admin_email=<you@gmail.com> -e smtp_user=<you@gmail.com> -e smtp_pass=<gmail app password>
+#       -> Studio login is locked to admin_email and needs a 6-digit code emailed via SMTP
+#          (optional: -e smtp_host=smtp.gmail.com -e smtp_port=465)
 
 # Play 1: Base packages, UFW, Docker, swap
 - name: Common OS preparation across all 4 EC2 nodes
@@ -128,6 +131,29 @@
         fi
       register: secret_result
       changed_when: "'created' in secret_result.stdout"
+      no_log: true
+
+    - name: Create/update blog-smtp secret (Studio admin email lock + email OTP)
+      ansible.builtin.shell: |
+        set -e
+        kubectl -n devforge create secret generic blog-smtp \
+          --from-literal=ADMIN_EMAIL="$ADMIN_EMAIL" \
+          --from-literal=SMTP_HOST="$SMTP_HOST" \
+          --from-literal=SMTP_PORT="$SMTP_PORT" \
+          --from-literal=SMTP_USER="$SMTP_USER" \
+          --from-literal=SMTP_PASS="$SMTP_PASS" \
+          --dry-run=client -o yaml | kubectl apply -f -
+        if kubectl -n devforge get deployment blog-backend >/dev/null 2>&1; then
+          kubectl -n devforge rollout restart deployment/blog-backend
+        fi
+      environment:
+        ADMIN_EMAIL: "{{ admin_email }}"
+        SMTP_HOST: "{{ smtp_host | default('smtp.gmail.com') }}"
+        SMTP_PORT: "{{ smtp_port | default('465') }}"
+        SMTP_USER: "{{ smtp_user }}"
+        SMTP_PASS: "{{ smtp_pass }}"
+      when: (admin_email | default('')) | length > 0 and (smtp_user | default('')) | length > 0 and (smtp_pass | default('')) | length > 0
+      changed_when: true
       no_log: true
 
     - name: Read METRICS_TOKEN for Prometheus on EC2 #4

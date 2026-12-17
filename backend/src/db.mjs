@@ -166,6 +166,15 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE TABLE IF NOT EXISTS auth_otp_challenges (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  email TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at BIGINT NOT NULL
+);
 `;
 
 const SQLITE_SCHEMA_SQL = `
@@ -220,6 +229,15 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS auth_otp_challenges (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  email TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at BIGINT NOT NULL
 );
 `;
 
@@ -711,5 +729,47 @@ export async function revokeSessionById(userId, sessionId) {
     'DELETE FROM "session" WHERE id = ? AND userId = ?',
     [sessionId, userId]
   );
+  return res.changes > 0;
+}
+
+// ---------- Email OTP challenges (second login factor; shared by all backend pods) ----------
+export async function listExpiredOtpChallenges() {
+  return queryAll(
+    'SELECT id, kind, payload FROM auth_otp_challenges WHERE expires_at < $1',
+    'SELECT id, kind, payload FROM auth_otp_challenges WHERE expires_at < ?',
+    [Date.now()]
+  );
+}
+
+export async function createOtpChallenge({ id, kind, email, codeHash, payload, expiresAt }) {
+  await execWrite(
+    'INSERT INTO auth_otp_challenges (id, kind, email, code_hash, payload, attempts, expires_at) VALUES ($1, $2, $3, $4, $5, 0, $6)',
+    'INSERT INTO auth_otp_challenges (id, kind, email, code_hash, payload, attempts, expires_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
+    [id, kind, email, codeHash, payload, expiresAt]
+  );
+}
+
+export async function getOtpChallenge(id) {
+  const row = await queryOne(
+    'SELECT id, kind, email, code_hash, payload, attempts, expires_at FROM auth_otp_challenges WHERE id = $1',
+    'SELECT id, kind, email, code_hash, payload, attempts, expires_at FROM auth_otp_challenges WHERE id = ?',
+    [id]
+  );
+  if (!row) return null;
+  return { ...row, attempts: Number(row.attempts), expires_at: Number(row.expires_at) };
+}
+
+// Atomically consume one attempt; returns false once the limit is reached (race-safe).
+export async function consumeOtpAttempt(id, maxAttempts) {
+  const res = await execWrite(
+    'UPDATE auth_otp_challenges SET attempts = attempts + 1 WHERE id = $1 AND attempts < $2',
+    'UPDATE auth_otp_challenges SET attempts = attempts + 1 WHERE id = ? AND attempts < ?',
+    [id, maxAttempts]
+  );
+  return res.changes > 0;
+}
+
+export async function deleteOtpChallenge(id) {
+  const res = await execWrite('DELETE FROM auth_otp_challenges WHERE id = $1', 'DELETE FROM auth_otp_challenges WHERE id = ?', [id]);
   return res.changes > 0;
 }

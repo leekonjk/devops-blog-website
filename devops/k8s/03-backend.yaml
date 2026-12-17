@@ -36,6 +36,10 @@ spec:
                 name: blog-config
             - secretRef:
                 name: blog-secrets
+            # ADMIN_EMAIL + SMTP_* for the Studio email lock and email OTP (created by Ansible)
+            - secretRef:
+                name: blog-smtp
+                optional: true
           resources:
             requests:
               cpu: "100m"

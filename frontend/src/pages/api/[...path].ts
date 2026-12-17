@@ -15,6 +15,7 @@ const FORWARDED_HEADERS = [
 const PUBLIC_LOGIN_PATHS = new Set([
   'auth/sign-in/email',
   'auth/sign-up/email',
+  'auth/verify-otp',
 ]);
 
 function stealthNotFound() {

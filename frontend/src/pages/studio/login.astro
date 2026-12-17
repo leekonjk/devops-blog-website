@@ -213,6 +213,12 @@ if (authenticated) {
         font-weight: 600;
       }
       .sec-foot a:hover { text-decoration: underline; }
+      form[hidden] { display: none !important; }
+      .otp-info {
+        margin: 0 0 14px;
+        font-size: 0.9rem;
+        color: var(--text);
+      }
     </style>
   </head>
   <body>
@@ -269,6 +275,25 @@ if (authenticated) {
         </button>
       </form>
 
+      <form id="otp-form" hidden>
+        <p id="otp-info" class="otp-info"></p>
+        <div class="field">
+          <label for="otp-code">6-digit verification code</label>
+          <input
+            id="otp-code"
+            name="otp-code"
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            required
+            placeholder="123456"
+            autocomplete="one-time-code"
+          />
+        </div>
+        <button id="otp-btn" type="submit" class="btn-submit">Verify Code</button>
+      </form>
+
       <div class="sec-foot">
         <span>Better Auth · HttpOnly + JWT</span>
         <a href="/">&larr; Back to Blog</a>
@@ -317,11 +342,56 @@ if (authenticated) {
             btn.disabled = false;
             return;
           }
+          if (data.otpRequired && data.challengeId) {
+            challengeId = data.challengeId;
+            form.hidden = true;
+            otpForm.hidden = false;
+            document.getElementById('otp-info').textContent =
+              `We emailed a 6-digit code to ${data.sentTo || 'your address'}. It expires in 10 minutes.`;
+            document.getElementById('otp-code').focus();
+            return;
+          }
           window.location.href = '/studio';
         } catch (err) {
           errBox.textContent = err?.message || 'Network error while signing in.';
           errBox.classList.add('show');
           btn.disabled = false;
+        }
+      });
+
+      const otpForm = document.getElementById('otp-form');
+      const otpBtn = document.getElementById('otp-btn');
+      let challengeId = '';
+
+      otpForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errBox.classList.remove('show');
+        otpBtn.disabled = true;
+        try {
+          const res = await fetch('/api/auth/verify-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ challengeId, code: document.getElementById('otp-code').value.trim() }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            errBox.textContent = data.error || `Verification failed (${res.status})`;
+            errBox.classList.add('show');
+            otpBtn.disabled = false;
+            if (data.restart) {
+              otpForm.hidden = true;
+              form.hidden = false;
+              btn.disabled = false;
+              document.getElementById('otp-code').value = '';
+            }
+            return;
+          }
+          window.location.href = '/studio';
+        } catch (err) {
+          errBox.textContent = err?.message || 'Network error while verifying.';
+          errBox.classList.add('show');
+          otpBtn.disabled = false;
         }
       });
     </script>

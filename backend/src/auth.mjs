@@ -5,7 +5,12 @@ import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
 import { jwt } from 'better-auth/plugins';
 import {
   countAuthUsers,
+  createOtpChallenge,
+  deleteOtpChallenge,
   getDbClient,
+  getOtpChallenge,
+  consumeOtpAttempt,
+  listExpiredOtpChallenges,
   getSettingsMap,
   listUserSessionsFromDb,
   revokeSessionById,
@@ -17,7 +22,9 @@ import {
   JWT_TTL_SECONDS,
   SESSION_TTL_SECONDS,
   buildCookie,
+  checkSlidingRateLimit,
   clearCookie,
+  getClientIp,
   isRequestHttps,
   issueAccessJwt,
   mintCsrfToken,
@@ -28,6 +35,17 @@ import {
   verifyCsrfToken,
   verifySameOriginRequest,
 } from './security.mjs';
+import {
+  OTP_MAX_ATTEMPTS,
+  OTP_TTL_MS,
+  generateOtpCode,
+  getAllowedAdminEmail,
+  hashOtpCode,
+  isOtpRequired,
+  isSmtpConfigured,
+  maskEmail,
+  sendOtpEmail,
+} from './otp.mjs';
 
 let authInstance = null;
 let nodeHandler = null;
@@ -126,7 +144,11 @@ export async function initAuth() {
     databaseHooks: {
       user: {
         create: {
-          before: async () => {
+          before: async (user) => {
+            const allowed = getAllowedAdminEmail();
+            if (allowed && String(user?.email || '').toLowerCase() !== allowed) {
+              throw new APIError('FORBIDDEN', { message: 'This email is not allowed to own this site.' });
+            }
             const count = await countAuthUsers();
             if (count >= 1) {
               throw new APIError('FORBIDDEN', {
@@ -203,6 +225,118 @@ async function issueSecurityTokensForSession({ user, session, secure }) {
   ];
 
   return { jwtToken, csrfToken, cookies };
+}
+
+// ---------- Better Auth wrapper + OTP helpers ----------
+async function runBetterAuthEmail(req, pathname, body) {
+  const webHeaders = fromNodeHeaders(req.headers);
+  webHeaders.set('content-type', 'application/json');
+  webHeaders.delete('content-length');
+  const targetUrl = `http://${req.headers.host || 'localhost:4321'}${pathname}`;
+  const baRes = await authInstance.handler(new Request(targetUrl, {
+    method: 'POST',
+    headers: webHeaders,
+    body: JSON.stringify(body),
+  }));
+  const setCookies = typeof baRes.headers.getSetCookie === 'function'
+    ? baRes.headers.getSetCookie()
+    : baRes.headers.get('set-cookie')
+      ? [baRes.headers.get('set-cookie')]
+      : [];
+  const textBody = await baRes.text();
+  let json = {};
+  try { json = textBody ? JSON.parse(textBody) : {}; } catch {}
+  return { ok: baRes.ok, status: baRes.status, setCookies, json };
+}
+
+// Hand the browser the Better Auth session + our JWT/CSRF cookies.
+async function finishLogin(res, r, secure, sendJson) {
+  if (!r.ok) {
+    sendJson(res, r.status, {
+      error: r.json.message || r.json.error || 'Authentication failed.',
+      code: r.json.code || 'AUTH_FAILED',
+    });
+    return;
+  }
+  const sessionPair = extractSessionCookiePair(r.setCookies);
+  const sessionData = sessionPair
+    ? await authInstance.api.getSession({ headers: new Headers({ cookie: sessionPair }) })
+    : null;
+  let extraCookies = [];
+  let csrfToken = '';
+  if (sessionData?.session && sessionData?.user) {
+    const tokens = await issueSecurityTokensForSession({
+      user: sessionData.user,
+      session: sessionData.session,
+      secure,
+    });
+    extraCookies = tokens.cookies;
+    csrfToken = tokens.csrfToken;
+  }
+  appendSetCookies(res, [...r.setCookies, ...extraCookies]);
+  sendJson(res, r.status, {
+    ok: true,
+    user: sessionData?.user ? { name: sessionData.user.name, email: sessionData.user.email } : null,
+    csrfToken,
+  });
+}
+
+// Remove expired challenges, revoking the parked sessions of abandoned sign-ins.
+async function purgeExpiredOtpChallenges() {
+  for (const row of await listExpiredOtpChallenges()) {
+    if (row.kind === 'sign-in') {
+      const p = decryptPayload(row.payload);
+      if (p?.sessionId) await revokeSessionById(p.userId, p.sessionId).catch(() => {});
+    }
+    await deleteOtpChallenge(row.id);
+  }
+}
+
+async function startOtpChallenge(res, sendJson, { kind, email, payload }) {
+  await purgeExpiredOtpChallenges().catch(() => {});
+  const id = crypto.randomBytes(24).toString('base64url');
+  const code = generateOtpCode();
+  await createOtpChallenge({
+    id,
+    kind,
+    email,
+    codeHash: hashOtpCode(id, code, authSecret),
+    payload,
+    expiresAt: Date.now() + OTP_TTL_MS,
+  });
+  try {
+    await sendOtpEmail(email, code, kind);
+  } catch (err) {
+    await deleteOtpChallenge(id);
+    console.error(`[auth] failed to send OTP email: ${err?.message || err}`);
+    sendJson(res, 502, { error: 'Could not send the verification email. Check the SMTP settings.' });
+    return false;
+  }
+  sendJson(res, 200, { ok: true, otpRequired: true, challengeId: id, sentTo: maskEmail(email) });
+  return true;
+}
+
+// AES-256-GCM so pending passwords / session tokens are never stored in plain text.
+function payloadKey() {
+  return crypto.createHash('sha256').update(`otp-payload:${authSecret}`).digest();
+}
+
+function encryptPayload(obj) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', payloadKey(), iv);
+  const enc = Buffer.concat([cipher.update(JSON.stringify(obj), 'utf8'), cipher.final()]);
+  return [iv, cipher.getAuthTag(), enc].map((b) => b.toString('base64url')).join('.');
+}
+
+function decryptPayload(str) {
+  try {
+    const [iv, tag, enc] = String(str).split('.').map((p) => Buffer.from(p, 'base64url'));
+    const decipher = crypto.createDecipheriv('aes-256-gcm', payloadKey(), iv);
+    decipher.setAuthTag(tag);
+    return JSON.parse(Buffer.concat([decipher.update(enc), decipher.final()]).toString('utf8'));
+  } catch {
+    return null;
+  }
 }
 
 export async function verifyAdminRequest(req, res, { requireCsrf = false } = {}) {
@@ -284,7 +418,18 @@ export async function verifyAdminRequest(req, res, { requireCsrf = false } = {})
 }
 
 export async function handleAuthRoutes(req, res, url, sendJson) {
-  const pathname = url.pathname;
+  const pathname = url.pathname.replace(/\/+$/, '');
+  // Only the exact wrapped sign-in/sign-up routes may create sessions; block every other
+  // Better Auth sign-in/up variant (trailing slashes, case tricks, other providers).
+  const lowerPath = url.pathname.toLowerCase();
+  if (
+    /^\/api\/auth\/sign-(in|up)/.test(lowerPath) &&
+    url.pathname !== '/api/auth/sign-in/email' &&
+    url.pathname !== '/api/auth/sign-up/email'
+  ) {
+    sendJson(res, 404, { error: 'Not found' });
+    return true;
+  }
   const secure = isRequestHttps(req);
 
   // Public auth status check (never leaks admin email or sensitive metadata when logged out)
@@ -298,6 +443,7 @@ export async function handleAuthRoutes(req, res, url, sendJson) {
         authenticated: false,
         registrationOpen: userCount === 0,
         requiresSetupKey,
+        otpRequired: isOtpRequired(),
       });
       return true;
     }
@@ -352,7 +498,11 @@ export async function handleAuthRoutes(req, res, url, sendJson) {
     }
   }
 
-  // Session login & initial owner setup: wrap Better Auth to attach HttpOnly JWT + HMAC CSRF
+  // Session login & initial owner setup.
+  // Step 1 (POST sign-in/sign-up): only ADMIN_EMAIL is accepted. Sign-in checks the password;
+  // sign-up only validates input. Neither hands the browser a session: an emailed 6-digit code
+  // is required first (POST /api/auth/verify-otp). The owner account is created only after the
+  // code is verified, so nobody can pre-register the admin email with their own password.
   if (
     req.method === 'POST' &&
     (pathname === '/api/auth/sign-in/email' || pathname === '/api/auth/sign-up/email')
@@ -361,59 +511,148 @@ export async function handleAuthRoutes(req, res, url, sendJson) {
       sendJson(res, 403, { error: 'Cross-origin authentication attempt blocked.' });
       return true;
     }
+    const isSignUp = pathname === '/api/auth/sign-up/email';
+    const ip = getClientIp(req);
+    const limit = checkSlidingRateLimit('auth-step1', ip, 10, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      res.setHeader('Retry-After', String(limit.retryAfterSec));
+      sendJson(res, 429, { error: 'Too many attempts. Try again later.' });
+      return true;
+    }
+
     const body = await readJsonBodySafe(req);
-    const webHeaders = fromNodeHeaders(req.headers);
-    webHeaders.set('content-type', 'application/json');
-    const targetUrl = `http://${req.headers.host || 'localhost:4321'}${pathname}`;
-    const webReq = new Request(targetUrl, {
-      method: 'POST',
-      headers: webHeaders,
-      body: JSON.stringify(body),
-    });
-
-    const baRes = await authInstance.handler(webReq);
-    const setCookies = typeof baRes.headers.getSetCookie === 'function'
-      ? baRes.headers.getSetCookie()
-      : baRes.headers.get('set-cookie')
-        ? [baRes.headers.get('set-cookie')]
-        : [];
-    const textBody = await baRes.text();
-    let parsedJson = {};
-    try { parsedJson = textBody ? JSON.parse(textBody) : {}; } catch {}
-
-    if (baRes.ok) {
-      const sessionPair = extractSessionCookiePair(setCookies);
-      const sessionData = sessionPair
-        ? await authInstance.api.getSession({
-            headers: new Headers({ cookie: sessionPair }),
-          })
-        : null;
-
-      let extraCookies = [];
-      let csrfToken = '';
-      if (sessionData?.session && sessionData?.user) {
-        const tokens = await issueSecurityTokensForSession({
-          user: sessionData.user,
-          session: sessionData.session,
-          secure,
-        });
-        extraCookies = tokens.cookies;
-        csrfToken = tokens.csrfToken;
-      }
-      appendSetCookies(res, [...setCookies, ...extraCookies]);
-      sendJson(res, baRes.status, {
-        ok: true,
-        user: parsedJson.user || sessionData?.user || null,
-        csrfToken,
+    const email = String(body?.email || '').trim().toLowerCase();
+    const password = String(body?.password || '');
+    const allowedEmail = getAllowedAdminEmail();
+    if (allowedEmail && email !== allowedEmail) {
+      console.warn(`[auth] rejected ${isSignUp ? 'sign-up' : 'sign-in'} for non-admin email from ${ip}`);
+      sendJson(res, isSignUp ? 403 : 401, {
+        error: isSignUp ? 'This email is not allowed to own this site.' : 'Invalid email or password.',
       });
       return true;
     }
 
-    appendSetCookies(res, setCookies);
-    sendJson(res, baRes.status, {
-      error: parsedJson.message || parsedJson.error || 'Authentication failed.',
-      code: parsedJson.code || 'AUTH_FAILED',
+    const otpOn = isOtpRequired();
+    if (otpOn && !isSmtpConfigured()) {
+      sendJson(res, 503, { error: 'Email verification is not configured on the server (SMTP_USER / SMTP_PASS).' });
+      return true;
+    }
+
+    if (isSignUp) {
+      const name = String(body?.name || 'Site Admin').trim().slice(0, 80) || 'Site Admin';
+      if (password.length < 10 || password.length > 128) {
+        sendJson(res, 400, { error: 'Password must be 10 to 128 characters.' });
+        return true;
+      }
+      if (!otpOn) {
+        const r = await runBetterAuthEmail(req, '/api/auth/sign-up/email', { name, email, password });
+        await finishLogin(res, r, isRequestHttps(req), sendJson);
+        return true;
+      }
+      const payload = encryptPayload({ name, email, password });
+      await startOtpChallenge(res, sendJson, { kind: 'sign-up', email, payload });
+      return true;
+    }
+
+    const r = await runBetterAuthEmail(req, '/api/auth/sign-in/email', { email, password });
+    if (!r.ok || !otpOn) {
+      await finishLogin(res, r, isRequestHttps(req), sendJson);
+      return true;
+    }
+    // Password is correct, but keep the new session server-side until the code is verified.
+    const pair = extractSessionCookiePair(r.setCookies);
+    const sessionData = pair
+      ? await authInstance.api.getSession({ headers: new Headers({ cookie: pair }) })
+      : null;
+    if (!sessionData?.session) {
+      sendJson(res, 500, { error: 'Could not start session.' });
+      return true;
+    }
+    const payload = encryptPayload({
+      setCookies: r.setCookies,
+      userId: sessionData.user.id,
+      sessionId: sessionData.session.id,
     });
+    const started = await startOtpChallenge(res, sendJson, { kind: 'sign-in', email, payload });
+    if (!started) await revokeSessionById(sessionData.user.id, sessionData.session.id).catch(() => {});
+    return true;
+  }
+
+  // Step 2: verify the emailed code, then create the account (setup) or release the session (sign-in).
+  if (req.method === 'POST' && pathname === '/api/auth/verify-otp') {
+    if (!verifySameOriginRequest(req)) {
+      sendJson(res, 403, { error: 'Cross-origin request blocked.' });
+      return true;
+    }
+    const ip = getClientIp(req);
+    const limit = checkSlidingRateLimit('auth-otp', ip, 15, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      res.setHeader('Retry-After', String(limit.retryAfterSec));
+      sendJson(res, 429, { error: 'Too many attempts. Try again later.' });
+      return true;
+    }
+    const body = await readJsonBodySafe(req);
+    const challengeId = String(body?.challengeId || '').trim();
+    const code = String(body?.code || '').replace(/\s+/g, '');
+    const challenge = challengeId ? await getOtpChallenge(challengeId) : null;
+    if (!challenge) {
+      sendJson(res, 400, { error: 'Code expired or invalid. Start again.', restart: true });
+      return true;
+    }
+    const dropChallenge = async () => {
+      await deleteOtpChallenge(challenge.id);
+      if (challenge.kind === 'sign-in') {
+        const p = decryptPayload(challenge.payload);
+        if (p?.sessionId) await revokeSessionById(p.userId, p.sessionId).catch(() => {});
+      }
+    };
+    if (challenge.expires_at < Date.now()) {
+      await dropChallenge();
+      sendJson(res, 400, { error: 'Code expired. Start again.', restart: true });
+      return true;
+    }
+    // Every guess (right or wrong) atomically uses up one of the attempts first.
+    if (!(await consumeOtpAttempt(challenge.id, OTP_MAX_ATTEMPTS))) {
+      await dropChallenge();
+      sendJson(res, 401, { error: 'Too many wrong codes. Start again.', restart: true });
+      return true;
+    }
+    const expected = hashOtpCode(challenge.id, code, authSecret);
+    if (!/^\d{6}$/.test(code) || !safeEqualStrings(expected, challenge.code_hash)) {
+      const left = OTP_MAX_ATTEMPTS - (challenge.attempts + 1);
+      if (left <= 0) {
+        await dropChallenge();
+        console.warn(`[auth] OTP locked after ${OTP_MAX_ATTEMPTS} wrong codes from ${ip}`);
+        sendJson(res, 401, { error: 'Too many wrong codes. Start again.', restart: true });
+        return true;
+      }
+      sendJson(res, 401, { error: `Wrong code. ${left} attempt${left === 1 ? '' : 's'} left.` });
+      return true;
+    }
+
+    // Single use: only the request that deletes the row may continue.
+    if (!(await deleteOtpChallenge(challenge.id))) {
+      sendJson(res, 400, { error: 'Code already used. Start again.', restart: true });
+      return true;
+    }
+    const p = decryptPayload(challenge.payload);
+    if (!p) {
+      sendJson(res, 400, { error: 'Verification data invalid. Start again.', restart: true });
+      return true;
+    }
+    const secure = isRequestHttps(req);
+    if (challenge.kind === 'sign-up') {
+      if ((await countAuthUsers()) >= 1) {
+        sendJson(res, 404, { error: 'Not found' });
+        return true;
+      }
+      const r = await runBetterAuthEmail(req, '/api/auth/sign-up/email', {
+        name: p.name, email: p.email, password: p.password,
+      });
+      await finishLogin(res, r, secure, sendJson);
+      return true;
+    }
+    await finishLogin(res, { ok: true, status: 200, setCookies: p.setCookies, json: {} }, secure, sendJson);
     return true;
   }
 
