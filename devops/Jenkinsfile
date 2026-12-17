@@ -184,9 +184,11 @@ pipeline {
             echo "blog-secrets missing in namespace devforge: re-run the Ansible playbook (it creates them)."
             exit 1
           fi
-          kubectl apply -k devops/k8s/
-          kubectl -n devforge set image deployment/blog-backend  backend="${IMAGE_REPO}-backend:${IMAGE_TAG}"
-          kubectl -n devforge set image deployment/blog-frontend frontend="${IMAGE_REPO}-frontend:${IMAGE_TAG}"
+          # Render the manifests with this build's image tag and apply once, so each deploy is a
+          # single rolling update (apply :latest + set image used to trigger two rollouts).
+          kubectl kustomize devops/k8s/ \
+            | sed -E "s#(devops-blog-website-(backend|frontend)):latest#\\1:${IMAGE_TAG}#" \
+            | kubectl apply -f -
           kubectl -n devforge rollout status statefulset/blog-database --timeout=300s
           kubectl -n devforge rollout status deployment/blog-backend  --timeout=300s
           kubectl -n devforge rollout status deployment/blog-frontend --timeout=300s
