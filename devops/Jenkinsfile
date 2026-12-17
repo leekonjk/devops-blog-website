@@ -201,6 +201,32 @@ pipeline {
         '''
       }
     }
+
+    stage('Deploy Monitoring Config') {
+      when {
+        expression { env.IS_MAIN == 'true' }
+      }
+      steps {
+        // Ships devops/monitoring (Prometheus rules/targets config, Grafana dashboards and
+        // datasources, Logstash pipeline) to EC2 #4. The SSH key Ansible created can only run
+        // /usr/local/bin/devforge-monitoring-sync there, which validates (promtool, JSON/YAML),
+        // applies, restarts only what changed and skips identical bundles.
+        sh '''
+          SSH_DIR=/var/jenkins_home/.ssh
+          if [ ! -f "$SSH_DIR/obs_deploy" ] || [ ! -f "$SSH_DIR/obs_host" ]; then
+            echo "Monitoring deploy key not set up yet: re-run the Ansible playbook once. Skipping."
+            exit 0
+          fi
+          tar -C devops/monitoring --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+              --mode=u+rw,go+r -cf - \
+              prometheus.cluster.yml prometheus.yml logstash.conf grafana-provisioning \
+            | ssh -i "$SSH_DIR/obs_deploy" \
+                -o BatchMode=yes -o StrictHostKeyChecking=yes \
+                -o UserKnownHostsFile="$SSH_DIR/known_hosts_obs" -o ConnectTimeout=15 \
+                "ubuntu@$(cat "$SSH_DIR/obs_host")"
+        '''
+      }
+    }
   }
 
   post {

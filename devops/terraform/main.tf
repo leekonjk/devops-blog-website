@@ -214,6 +214,14 @@ resource "aws_security_group" "observability" {
   }
 
   ingress {
+    description = "SSH from Jenkins (EC2 #1) for automated monitoring config deploys"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
+  }
+
+  ingress {
     description = "Grafana UI"
     from_port   = 3000
     to_port     = 3000

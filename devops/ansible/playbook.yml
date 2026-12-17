@@ -337,6 +337,12 @@
         master_ip: "{{ hostvars[groups['k8s_master'][0]].private_ip }}"
         worker_ip: "{{ hostvars[groups['k8s_worker'][0]].private_ip }}"
 
+    - name: Install the monitoring sync script used by Jenkins (forced SSH command)
+      ansible.builtin.copy:
+        src: files/devforge-monitoring-sync.sh
+        dest: /usr/local/bin/devforge-monitoring-sync
+        mode: "0755"
+
     - name: Launch Prometheus, Grafana & Logstash stack
       ansible.builtin.command: >
         docker compose -f docker-compose.observability.yml
@@ -388,6 +394,53 @@
         dest: /opt/k3s-kubeconfig/config
         mode: "0600"
         content: "{{ (hostvars[groups['k8s_master'][0]].k3s_kubeconfig_b64.content | b64decode) | replace('127.0.0.1', hostvars[groups['k8s_master'][0]].private_ip) }}"
+
+    - name: Ensure Jenkins SSH directory exists
+      ansible.builtin.file:
+        path: /var/jenkins_home/.ssh
+        state: directory
+        mode: "0700"
+
+    - name: Generate Jenkins deploy key for the monitoring server
+      ansible.builtin.command: ssh-keygen -t ed25519 -N "" -C jenkins-monitoring-sync -f /var/jenkins_home/.ssh/obs_deploy
+      args:
+        creates: /var/jenkins_home/.ssh/obs_deploy
+
+    - name: Read Jenkins deploy public key
+      ansible.builtin.slurp:
+        src: /var/jenkins_home/.ssh/obs_deploy.pub
+      register: obs_deploy_pub
+
+    - name: Read monitoring server SSH host key
+      ansible.builtin.slurp:
+        src: /etc/ssh/ssh_host_ed25519_key.pub
+      register: obs_host_key
+      delegate_to: "{{ groups['observability'][0] }}"
+
+    - name: Pin monitoring server host key and address for Jenkins
+      ansible.builtin.copy:
+        dest: "/var/jenkins_home/.ssh/{{ item.name }}"
+        mode: "0600"
+        content: "{{ item.content }}"
+      loop:
+        - name: known_hosts_obs
+          content: "{{ obs_ip }} {{ (obs_host_key.content | b64decode).split()[:2] | join(' ') }}\n"
+        - name: obs_host
+          content: "{{ obs_ip }}\n"
+      vars:
+        obs_ip: "{{ hostvars[groups['observability'][0]].private_ip }}"
+
+    - name: Authorize the Jenkins key on EC2 #4 (it can only run the monitoring sync)
+      ansible.builtin.lineinfile:
+        path: "/home/{{ obs_user }}/.ssh/authorized_keys"
+        regexp: "jenkins-monitoring-sync$"
+        line: 'restrict,command="/usr/local/bin/devforge-monitoring-sync" {{ (obs_deploy_pub.content | b64decode).strip() }}'
+        create: true
+        owner: "{{ obs_user }}"
+        mode: "0600"
+      delegate_to: "{{ groups['observability'][0] }}"
+      vars:
+        obs_user: "{{ hostvars[groups['observability'][0]].ansible_user | default('ubuntu') }}"
 
     - name: Copy Jenkins Dockerfile & CI compose definition
       ansible.builtin.copy:
