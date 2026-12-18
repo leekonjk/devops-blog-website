@@ -63,7 +63,7 @@ jobs:
           node scripts/virustotal-scan.mjs
 
       - name: Trivy filesystem security & secret scan
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.30.0
         with:
           scan-type: fs
           scan-ref: .
