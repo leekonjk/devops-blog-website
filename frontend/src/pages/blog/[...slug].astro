@@ -1,5 +1,6 @@
 ---
 import BlogPostLayout from '../../layouts/BlogPostLayout.astro';
+import { trimSlashes } from '../../lib/paths';
 import { getPostBySlug, getPublishedPostsPage, getReadingTime, getRelatedPosts } from '../../lib/api';
 import { renderMarkdown } from '../../lib/markdown';
 
@@ -8,7 +9,7 @@ if (!slug) {
   return Astro.redirect('/404');
 }
 
-const cleanSlug = slug.replace(/^\/+|\/+$/g, '');
+const cleanSlug = trimSlashes(slug);
 const post = await getPostBySlug(cleanSlug);
 
 if (!post) {

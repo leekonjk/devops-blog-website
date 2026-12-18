@@ -1,3 +1,4 @@
+import { elementContents, findLinkHref, isValidEmail, stripTrailingTitleSuffix } from './text-scan.mjs';
 import crypto from 'node:crypto';
 import {
   findInboxByIdOrUrl,
@@ -35,22 +36,17 @@ function decodeXmlEntities(str) {
 }
 
 function extractTag(block, tagName) {
-  const re = new RegExp(`<${tagName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tagName}>`, 'i');
-  const m = block.match(re);
-  return m ? decodeXmlEntities(m[1]) : '';
+  const [inner] = elementContents(block, tagName, 'space', 1);
+  return inner === undefined ? '' : decodeXmlEntities(inner);
 }
 
 function extractAtomLink(block) {
-  const alt = block.match(/<link[^>]*rel=["']alternate["'][^>]*href=["']([^"']+)["'][^>]*\/?>/i);
-  if (alt) return alt[1].trim();
-  const anyHref = block.match(/<link[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
-  if (anyHref) return anyHref[1].trim();
-  return extractTag(block, 'link');
+  return findLinkHref(block) || extractTag(block, 'link');
 }
 
 export function parseFeedXml(xml) {
   const items = [];
-  const rssMatches = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)];
+  const rssMatches = elementContents(xml, 'item').map((inner) => [null, inner]);
   if (rssMatches.length > 0) {
     for (const m of rssMatches) {
       const block = m[1];
@@ -204,8 +200,8 @@ const CATEGORY_FAQ_TEMPLATES = {
 };
 
 function extractTopicPhrase(title) {
-  const cleaned = String(title || 'this release')
-    .replace(/\s*[|–—-]\s*[^|–—-]+$/, '')
+  const cleaned = stripTrailingTitleSuffix(String(title || 'this release'))
+    
     .replace(/["'`]/g, '')
     .trim();
   if (!cleaned) return 'this update';
@@ -386,7 +382,7 @@ export async function getSubscribers() {
 
 export async function addSubscriber({ email, source = '/' }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+  if (!isValidEmail(cleanEmail)) {
     throw new Error('Valid email address is required.');
   }
 

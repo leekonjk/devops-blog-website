@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from './text-scan.mjs';
 import crypto from 'node:crypto';
 import { APIError, betterAuth } from 'better-auth';
 import { getMigrations } from 'better-auth/db/migration';
@@ -418,7 +419,7 @@ export async function verifyAdminRequest(req, res, { requireCsrf = false } = {})
 }
 
 export async function handleAuthRoutes(req, res, url, sendJson) {
-  const pathname = url.pathname.replace(/\/+$/, '');
+  const pathname = trimTrailingSlashes(url.pathname);
   // Only the exact wrapped sign-in/sign-up routes may create sessions; block every other
   // Better Auth sign-in/up variant (trailing slashes, case tricks, other providers).
   const lowerPath = url.pathname.toLowerCase();

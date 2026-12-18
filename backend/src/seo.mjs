@@ -1,5 +1,12 @@
 import crypto from 'node:crypto';
 import { getSettingsMap, setSetting } from './db.mjs';
+import {
+  countHeadingLines,
+  findGoAnchorTags,
+  findQuestionHeadings,
+  relHasSponsoredNofollow,
+  splitFrontmatter,
+} from './text-scan.mjs';
 
 export const VALID_CATEGORIES = ['unity', 'ai-gamedev', 'play-store', 'cloud-devops'];
 
@@ -21,7 +28,8 @@ export function sanitizeSlug(input) {
 }
 
 export function parseMarkdownPost(raw) {
-  const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  const fm = splitFrontmatter(raw);
+  const match = fm && [null, fm.yaml, fm.body];
   if (!match) {
     return { frontmatter: {}, body: raw };
   }
@@ -110,7 +118,7 @@ export function runSeoAudit({ title = '', description = '', body = '', hasAffili
     detail: `${descLen} characters`,
   });
 
-  const bodyH1Count = (bodyWithoutCode.match(/^#\s+.+$/gm) || []).length;
+  const bodyH1Count = countHeadingLines(bodyWithoutCode, 1);
   checks.push({
     id: 'single-h1',
     label: 'No extra H1 in Markdown body',
@@ -118,7 +126,7 @@ export function runSeoAudit({ title = '', description = '', body = '', hasAffili
     detail: bodyH1Count === 0 ? 'Layout renders the single H1' : `${bodyH1Count} H1 heading(s) found in body`,
   });
 
-  const h2Count = (bodyWithoutCode.match(/^##\s+.+$/gm) || []).length;
+  const h2Count = countHeadingLines(bodyWithoutCode, 2);
   checks.push({
     id: 'headings',
     label: 'Scannable H2 sections (2+ recommended)',
@@ -152,7 +160,7 @@ export function runSeoAudit({ title = '', description = '', body = '', hasAffili
     const afterFaq = bodyWithoutCode.slice(faqHeadingMatch.index + faqHeadingMatch[0].length);
     const nextH2Match = /\r?\n##\s+/.exec(afterFaq);
     const faqSection = nextH2Match ? afterFaq.slice(0, nextH2Match.index) : afterFaq;
-    faqQuestions = faqSection.match(/^###\s+.+\?\s*$/gm) || [];
+    faqQuestions = findQuestionHeadings(faqSection);
   }
   const hasFaq = Boolean(faqHeadingMatch);
   const faqPass = hasFaq && faqQuestions.length >= 2;
@@ -173,9 +181,9 @@ export function runSeoAudit({ title = '', description = '', body = '', hasAffili
   let affiliateDetail = 'No /go/* affiliate links detected';
 
   if (hasGoLinks) {
-    const rawHtmlLinks = cleanBody.match(/<a\s+[^>]*href=["']\/go\/[^"']+["'][^>]*>/gi) || [];
+    const rawHtmlLinks = findGoAnchorTags(cleanBody);
     const missingRel = rawHtmlLinks.some(
-      (tag) => !/rel=["'][^"']*sponsored[^"']*nofollow[^"']*["']/i.test(tag)
+      (tag) => !relHasSponsoredNofollow(tag)
     );
     if (!hasAffiliateLinks) {
       affiliateStatus = 'fail';

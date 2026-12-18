@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getBackendUrl } from '../../lib/api';
+import { trimSlashes } from '../../lib/paths';
 
 const FORWARDED_HEADERS = [
   'content-type',
@@ -35,7 +36,7 @@ function hasSessionCookies(cookieHeader: string | null): boolean {
 }
 
 const proxyHandler: APIRoute = async ({ params, request, url, clientAddress }) => {
-  const targetPath = String(params.path || '').replace(/^\/+|\/+$/g, '');
+  const targetPath = trimSlashes(String(params.path || ''));
   const method = request.method.toUpperCase();
 
   // Internal-only SSR routes are never callable from browser Network tab
