@@ -271,6 +271,12 @@ async function ensureMetricsColumnsAndBackfill() {
   }
 }
 
+/** PostgreSQL takes a real boolean; SQLite stores booleans as 1/0. */
+function toDbBoolean(value) {
+  if (pgPool) return Boolean(value);
+  return value ? 1 : 0;
+}
+
 export async function initDb() {
   if (USE_POSTGRES) {
     const baseCfg = process.env.DATABASE_URL
@@ -557,7 +563,7 @@ export async function setPostDraftStatus(slug, draft) {
   await execWrite(
     'UPDATE posts SET draft = $2, updated_date = COALESCE(updated_date, NOW()), updated_at = NOW() WHERE slug = $1',
     'UPDATE posts SET draft = ?, updated_date = COALESCE(updated_date, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP WHERE slug = ?',
-    [slug, pgPool ? Boolean(draft) : draft ? 1 : 0]
+    [slug, toDbBoolean(draft)]
   );
   return getPostBySlug(slug);
 }
@@ -586,7 +592,7 @@ export async function insertSource(src) {
   await execWrite(
     'INSERT INTO sources (id, name, url, category, enabled) VALUES ($1, $2, $3, $4, $5)',
     'INSERT INTO sources (id, name, url, category, enabled) VALUES (?, ?, ?, ?, ?)',
-    [src.id, src.name, src.url, src.category, pgPool ? Boolean(src.enabled) : src.enabled ? 1 : 0]
+    [src.id, src.name, src.url, src.category, toDbBoolean(src.enabled)]
   );
   const row = await queryOne('SELECT * FROM sources WHERE id = $1', 'SELECT * FROM sources WHERE id = ?', [src.id]);
   return mapSourceRow(row);

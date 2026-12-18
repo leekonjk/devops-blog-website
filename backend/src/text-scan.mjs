@@ -213,3 +213,29 @@ export function findLinkHref(block) {
   }
   return '';
 }
+
+/**
+ * Replaces `text.replace(/<[^>]+>/g, replacement)`: removes every "<...>" tag that has at
+ * least one character between the angle brackets. A single forward scan instead of a
+ * regex that rescans to the end of the input from every unmatched "<".
+ */
+export function stripTags(text, replacement = '') {
+  let out = '';
+  let i = 0;
+  let nextGt = text.indexOf('>');
+  while (i < text.length) {
+    const lt = text.indexOf('<', i);
+    if (lt === -1 || nextGt === -1) break;
+    if (nextGt <= lt) nextGt = text.indexOf('>', lt + 1);
+    if (nextGt === -1) break;
+    if (nextGt === lt + 1) {
+      out += text.slice(i, lt + 1);
+      i = lt + 1;
+      continue;
+    }
+    out += text.slice(i, lt) + replacement;
+    i = nextGt + 1;
+    nextGt = text.indexOf('>', i);
+  }
+  return out + text.slice(i);
+}

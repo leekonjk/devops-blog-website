@@ -66,6 +66,11 @@ const httpMetrics = {
   durationMsCount: 0,
 };
 
+function logLevelForStatus(code) {
+  if (code >= 500) return 'error';
+  return code >= 400 ? 'warn' : 'info';
+}
+
 function logStructured(level, event, fields = {}) {
   console.log(JSON.stringify({
     ts: new Date().toISOString(),
@@ -653,7 +658,7 @@ const server = http.createServer(async (req, res) => {
     const code = res.statusCode || 200;
     recordHttpMetric(code, elapsedMs);
     if (!String(req.url || '').startsWith('/api/health') || code >= 400) {
-      logStructured(code >= 500 ? 'error' : code >= 400 ? 'warn' : 'info', 'http_request', {
+      logStructured(logLevelForStatus(code), 'http_request', {
         method: req.method,
         path: String(req.url || '/').split('?')[0],
         status: code,

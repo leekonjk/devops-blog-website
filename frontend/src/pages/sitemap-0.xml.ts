@@ -11,6 +11,16 @@ function escapeXml(str: string): string {
     .replace(/'/g, '&apos;');
 }
 
+type SitemapUrl = { loc: string; lastmod?: string; changefreq?: string; priority?: string };
+
+function urlEntry(u: SitemapUrl): string {
+  const parts = ['<loc>' + escapeXml(u.loc) + '</loc>'];
+  if (u.lastmod) parts.push('<lastmod>' + escapeXml(u.lastmod) + '</lastmod>');
+  if (u.changefreq) parts.push('<changefreq>' + u.changefreq + '</changefreq>');
+  if (u.priority) parts.push('<priority>' + u.priority + '</priority>');
+  return '  <url>' + parts.join('') + '</url>';
+}
+
 export async function GET(context: APIContext) {
   const procEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
   const site = (procEnv?.SITE_URL || context.site?.toString() || 'http://localhost:4321').replace(/\/$/, '');
@@ -26,7 +36,7 @@ export async function GET(context: APIContext) {
     ...Object.keys(CATEGORIES).map((slug) => `/category/${slug}/`),
   ];
 
-  const urls: Array<{ loc: string; lastmod?: string; changefreq?: string; priority?: string }> = [
+  const urls: SitemapUrl[] = [
     ...staticPaths.map((p) => ({
       loc: `${site}${p}`,
       changefreq: p === '/' ? 'daily' : 'monthly',
@@ -42,12 +52,7 @@ export async function GET(context: APIContext) {
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls
-  .map(
-    (u) =>
-      `  <url><loc>${escapeXml(u.loc)}</loc>${u.lastmod ? `<lastmod>${escapeXml(u.lastmod)}</lastmod>` : ''}${u.changefreq ? `<changefreq>${u.changefreq}</changefreq>` : ''}${u.priority ? `<priority>${u.priority}</priority>` : ''}</url>`
-  )
-  .join('\n')}
+${urls.map(urlEntry).join('\n')}
 </urlset>`;
 
   return new Response(xml, {

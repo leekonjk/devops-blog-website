@@ -1,4 +1,10 @@
-import { elementContents, findLinkHref, isValidEmail, stripTrailingTitleSuffix } from './text-scan.mjs';
+import {
+  elementContents,
+  findLinkHref,
+  isValidEmail,
+  stripTags,
+  stripTrailingTitleSuffix,
+} from './text-scan.mjs';
 import crypto from 'node:crypto';
 import {
   findInboxByIdOrUrl,
@@ -22,17 +28,15 @@ import { assertSafeExternalUrl } from './security.mjs';
 import { VALID_CATEGORIES, sanitizeSlug } from './seo.mjs';
 
 function decodeXmlEntities(str) {
-  return String(str || '')
+  const decoded = String(str || '')
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(Number(num)))
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(Number(num)));
+  return stripTags(decoded, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function extractTag(block, tagName) {
@@ -62,7 +66,7 @@ export function parseFeedXml(xml) {
     return items;
   }
 
-  const atomMatches = [...xml.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi)];
+  const atomMatches = elementContents(xml, 'entry').map((inner) => [null, inner]);
   for (const m of atomMatches) {
     const block = m[1];
     const title = extractTag(block, 'title');
@@ -163,7 +167,7 @@ export async function postToWebhook(webhookUrl, body) {
 
 function makeItemHash(url, title) {
   return crypto
-    .createHash('sha1')
+    .createHash('sha256')
     .update(String(url || title || '').trim().toLowerCase())
     .digest('hex')
     .slice(0, 12);
@@ -201,7 +205,6 @@ const CATEGORY_FAQ_TEMPLATES = {
 
 function extractTopicPhrase(title) {
   const cleaned = stripTrailingTitleSuffix(String(title || 'this release'))
-    
     .replace(/["'`]/g, '')
     .trim();
   if (!cleaned) return 'this update';

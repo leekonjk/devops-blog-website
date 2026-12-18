@@ -36,6 +36,8 @@ pipeline {
         sh '''
           cd backend && npm ci
           for f in src/*.mjs; do node --check "$f"; done
+          # Unit tests (node:test) with an LCOV coverage report for SonarQube
+          mkdir -p coverage && npm run test:coverage
           cd ../frontend && npm ci && npm run check && npm run build
         '''
       }
@@ -61,7 +63,8 @@ pipeline {
     stage('Security: Trivy FS Scan') {
       steps {
         sh '''
-          trivy fs --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 0 .
+          # vuln = dependency CVEs, secret = leaked keys, misconfig = Dockerfile / Kubernetes / Terraform audit
+          trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 0 .
         '''
       }
     }

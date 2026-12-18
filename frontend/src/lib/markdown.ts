@@ -1,5 +1,6 @@
 import { Marked } from 'marked';
 import { createHighlighter, type Highlighter } from 'shiki';
+import { stripTags } from './html';
 
 export interface MarkdownHeading {
   depth: number;
@@ -37,9 +38,7 @@ function getHighlighter() {
 }
 
 function slugifyHeading(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/<[^>]+>/g, '')
+  return stripTags(text.toLowerCase())
     .trim()
     .replace(/[^a-z0-9\s-]/g, '')
     .replace(/\s+/g, '-')

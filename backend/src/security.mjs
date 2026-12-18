@@ -156,11 +156,31 @@ function isPrivateOrReservedIpv4(ip) {
   if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
   const [a, b] = parts;
   if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 169 && b === 254) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // carrier-grade NAT (100.64.0.0/10)
+  if (a === 169 && b === 254) return true; // link-local, incl. the cloud metadata service
+  if (a === 198 && (b === 18 || b === 19)) return true; // benchmarking range
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a >= 224) return true;
   return false;
+}
+
+/**
+ * True for IPv6 loopback, unspecified, unique-local (fc00::/7), link-local (fe80::/10) and
+ * IPv4-mapped/compatible addresses whose embedded IPv4 address is private or reserved.
+ */
+function isPrivateOrReservedIpv6(ip) {
+  const lower = ip.toLowerCase();
+  if (lower === '::' || lower === '::1') return true;
+  if (/^f[cd]/.test(lower) || /^fe[89ab]/.test(lower)) return true;
+  const mapped = /^(?:0{0,4}:){0,5}(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(lower);
+  if (mapped && lower.startsWith('::')) {
+    const hi = parseInt(mapped[1], 16);
+    const lo = parseInt(mapped[2], 16);
+    return isPrivateOrReservedIpv4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+  }
+  const dotted = /^::(?:ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/.exec(lower);
+  return dotted ? isPrivateOrReservedIpv4(dotted[1]) : false;
 }
 
 export function assertSafeExternalUrl(rawUrl, { allowLocalhost = false } = {}) {
@@ -179,12 +199,16 @@ export function assertSafeExternalUrl(rawUrl, { allowLocalhost = false } = {}) {
     throw new Error('Embedded credentials in URLs are not permitted.');
   }
 
-  const host = parsed.hostname.toLowerCase();
-  if (host === 'metadata.google.internal' || host === '169.254.169.254') {
+  // URL keeps IPv6 literals in brackets ("[::1]") and allows a trailing root dot
+  // ("localhost."); normalise both so every check below sees the bare host.
+  let host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  while (host.endsWith('.')) host = host.slice(0, -1);
+  if (host === 'metadata.google.internal' || host.endsWith('.internal')) {
     throw new Error('Cloud metadata endpoints are blocked for SSRF protection.');
   }
 
-  const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  const isLocalHost =
+    host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '::1';
   if (isLocalHost) {
     if (!allowLocalhost) {
       throw new Error('Localhost targets are disabled in production SSRF mode.');
@@ -196,15 +220,20 @@ export function assertSafeExternalUrl(rawUrl, { allowLocalhost = false } = {}) {
   if (ipType === 4 && isPrivateOrReservedIpv4(host)) {
     throw new Error('Private or reserved IPv4 addresses are blocked.');
   }
-  if (ipType === 6 && (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80'))) {
+  if (ipType === 6 && isPrivateOrReservedIpv6(host)) {
     throw new Error('Private or link-local IPv6 addresses are blocked.');
   }
 
   return parsed.toString();
 }
 
+/**
+ * The client address as seen by our own reverse proxy. Each proxy appends the address it
+ * received the request from, so the last X-Forwarded-For entry is the one our ingress
+ * wrote; earlier entries come from the client and can be forged to dodge rate limits.
+ */
 export function getClientIp(req) {
-  const xff = String(req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
+  const xff = String(req?.headers?.['x-forwarded-for'] || '').split(',').pop().trim();
   return xff || req?.socket?.remoteAddress || 'unknown';
 }
 

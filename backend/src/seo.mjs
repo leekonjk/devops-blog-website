@@ -68,7 +68,6 @@ export function parseMarkdownPost(raw) {
 export function validatePostPayload(payload) {
   const errors = [];
   const title = String(payload.title || '').trim();
-  const description = String(payload.description || '').trim();
   const pubDate = String(payload.pubDate || new Date().toISOString().slice(0, 10)).trim().slice(0, 10);
   const updatedDate = payload.updatedDate ? String(payload.updatedDate).trim().slice(0, 10) : '';
   const category = String(payload.category || 'unity').trim();
@@ -89,6 +88,24 @@ export function validatePostPayload(payload) {
   return { valid: errors.length === 0, errors, slug, pubDate, updatedDate };
 }
 
+/** 'pass' when the pass condition holds, else 'warn' when the warn condition holds, else 'fail'. */
+function checkStatus(passes, warns) {
+  if (passes) return 'pass';
+  return warns ? 'warn' : 'fail';
+}
+
+function faqDetail(faqPass, hasFaq, questionCount) {
+  if (faqPass) return `${questionCount} FAQ question headings found under ## FAQ`;
+  if (hasFaq) return 'Add at least 2 "### Question?" headings under ## FAQ for FAQ keywords';
+  return 'Add a ## FAQ section with 2–3 "### Question?" long-tail headings';
+}
+
+function toAbsoluteUrl(siteUrl, url) {
+  if (url.startsWith('http')) return url;
+  const separator = url.startsWith('/') ? '' : '/';
+  return `${siteUrl}${separator}${url}`;
+}
+
 export function runSeoAudit({ title = '', description = '', body = '', hasAffiliateLinks = false }) {
   const checks = [];
   const cleanBody = String(body || '').trim();
@@ -101,7 +118,7 @@ export function runSeoAudit({ title = '', description = '', body = '', hasAffili
   checks.push({
     id: 'title-length',
     label: 'SERP title length (30–60 chars)',
-    status: titleLen >= 30 && titleLen <= 60 ? 'pass' : titleLen > 0 ? 'warn' : 'fail',
+    status: checkStatus(titleLen >= 30 && titleLen <= 60, titleLen > 0),
     detail: `${titleLen} characters`,
   });
 
@@ -109,12 +126,7 @@ export function runSeoAudit({ title = '', description = '', body = '', hasAffili
   checks.push({
     id: 'meta-description',
     label: 'Meta description (145–155 chars optimal)',
-    status:
-      descLen >= 145 && descLen <= 155
-        ? 'pass'
-        : descLen >= 120 && descLen <= 160
-          ? 'warn'
-          : 'fail',
+    status: checkStatus(descLen >= 145 && descLen <= 155, descLen >= 120 && descLen <= 160),
     detail: `${descLen} characters`,
   });
 
@@ -130,7 +142,7 @@ export function runSeoAudit({ title = '', description = '', body = '', hasAffili
   checks.push({
     id: 'headings',
     label: 'Scannable H2 sections (2+ recommended)',
-    status: h2Count >= 2 ? 'pass' : h2Count === 1 ? 'warn' : 'fail',
+    status: checkStatus(h2Count >= 2, h2Count === 1),
     detail: `${h2Count} H2 section(s)`,
   });
 
@@ -139,7 +151,7 @@ export function runSeoAudit({ title = '', description = '', body = '', hasAffili
   checks.push({
     id: 'direct-intro',
     label: 'Direct problem-first intro (no AI fluff)',
-    status: wordCount === 0 ? 'fail' : hasFluff ? 'warn' : 'pass',
+    status: checkStatus(wordCount > 0 && !hasFluff, wordCount > 0),
     detail: hasFluff ? 'Generic opener detected in first 50 words' : 'Starts directly with technical context',
   });
 
@@ -168,11 +180,7 @@ export function runSeoAudit({ title = '', description = '', body = '', hasAffili
     id: 'faq-section',
     label: 'FAQ long-tail keyword section (2+ Q&As)',
     status: faqPass ? 'pass' : 'warn',
-    detail: faqPass
-      ? `${faqQuestions.length} FAQ question headings found under ## FAQ`
-      : hasFaq
-        ? 'Add at least 2 "### Question?" headings under ## FAQ for FAQ keywords'
-        : 'Add a ## FAQ section with 2–3 "### Question?" long-tail headings',
+    detail: faqDetail(faqPass, hasFaq, faqQuestions.length),
   });
 
   const goLinks = cleanBody.match(/\/go\/[a-z0-9-]+/gi) || [];
@@ -206,7 +214,7 @@ export function runSeoAudit({ title = '', description = '', body = '', hasAffili
   checks.push({
     id: 'content-depth',
     label: 'Substantive length for ranking & GEO (300+ words)',
-    status: wordCount >= 300 ? 'pass' : wordCount >= 120 ? 'warn' : 'fail',
+    status: checkStatus(wordCount >= 300, wordCount >= 120),
     detail: `${wordCount} words (${readingTime} min read)`,
   });
 
@@ -258,7 +266,7 @@ export async function submitIndexNowUrls(urls = []) {
     };
   }
   const cleanUrls = urls
-    .map((u) => (u.startsWith('http') ? u : `${siteUrl}${u.startsWith('/') ? '' : '/'}${u}`))
+    .map((u) => toAbsoluteUrl(siteUrl, u))
     .slice(0, 100);
   if (cleanUrls.length === 0) {
     return { submitted: false, key, reason: 'No URLs provided.' };

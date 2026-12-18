@@ -181,9 +181,21 @@ export async function initAuth() {
   }
 }
 
+/** A header value that may be missing, a string, or an array, as an array of strings. */
+function toHeaderList(value) {
+  if (Array.isArray(value)) return value;
+  return value ? [String(value)] : [];
+}
+
+function readSetCookies(headers) {
+  if (typeof headers.getSetCookie === 'function') return headers.getSetCookie();
+  const single = headers.get('set-cookie');
+  return single ? [single] : [];
+}
+
 function appendSetCookies(res, newCookies) {
   const existing = res.getHeader('Set-Cookie');
-  const base = Array.isArray(existing) ? existing : existing ? [String(existing)] : [];
+  const base = toHeaderList(existing);
   res.setHeader('Set-Cookie', [...base, ...newCookies]);
 }
 
@@ -239,11 +251,7 @@ async function runBetterAuthEmail(req, pathname, body) {
     headers: webHeaders,
     body: JSON.stringify(body),
   }));
-  const setCookies = typeof baRes.headers.getSetCookie === 'function'
-    ? baRes.headers.getSetCookie()
-    : baRes.headers.get('set-cookie')
-      ? [baRes.headers.get('set-cookie')]
-      : [];
+  const setCookies = readSetCookies(baRes.headers);
   const textBody = await baRes.text();
   let json = {};
   try { json = textBody ? JSON.parse(textBody) : {}; } catch {}
@@ -477,7 +485,7 @@ export async function handleAuthRoutes(req, res, url, sendJson) {
       authenticated: true,
       user: { name: authCtx.user.name, email: authCtx.user.email },
       csrfToken: authCtx.csrfToken,
-      rotatedCookies: Array.isArray(setCookies) ? setCookies : setCookies ? [String(setCookies)] : [],
+      rotatedCookies: toHeaderList(setCookies),
     });
     return true;
   }

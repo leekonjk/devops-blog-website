@@ -27,3 +27,4 @@ devops/monitoring/prometheus-ec2-targets.yml
 devops/monitoring/metrics-token
 devops/monitoring/k8s-token
 devops/monitoring/targets/
+backend/coverage/
