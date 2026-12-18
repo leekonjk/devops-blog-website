@@ -49,14 +49,15 @@ pipeline {
       }
       steps {
         withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
-          // Pinned: newer scanner images ship Node.js 22, which this SonarQube version cannot
-          // use for JavaScript/TypeScript analysis (it needs Node 16/18). 5.0.1 bundles Node 18.
+          // Pinned to a known scanner release (SonarScanner CLI 8.5) for SonarQube Community
+          // Build 26.12. Upgrade the two together; the old 9.9 LTS server could not analyse
+          // this project's modern JavaScript/TypeScript (Astro tsconfig, Node 22).
           sh '''
             docker run --rm --network host \
               -e SONAR_HOST_URL="${SONAR_HOST_URL}" \
               -e SONAR_TOKEN="${SONAR_TOKEN}" \
               -v "${WORKSPACE}:/usr/src" \
-              sonarsource/sonar-scanner-cli:5.0.1
+              sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0
           '''
         }
       }

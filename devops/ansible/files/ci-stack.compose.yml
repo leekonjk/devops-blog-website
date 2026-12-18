@@ -24,8 +24,11 @@ services:
       - /usr/libexec/docker/cli-plugins:/usr/libexec/docker/cli-plugins
       - /opt/k3s-kubeconfig:/root/.kube:ro
 
+  # SonarQube Community Build, pinned. The 9.9 LTS server it replaced could not analyse
+  # the project's JavaScript/TypeScript. New volumes: the old 9.9 data (embedded H2
+  # database) cannot be migrated; the old volumes are left in place for rollback.
   sonarqube:
-    image: sonarqube:lts-community
+    image: sonarqube:26.12.0.136340-community
     container_name: ci-sonarqube
     restart: unless-stopped
     environment:
@@ -33,9 +36,9 @@ services:
     ports:
       - "9000:9000"
     volumes:
-      - sonarqube_data:/opt/sonarqube/data
-      - sonarqube_extensions:/opt/sonarqube/extensions
-      - sonarqube_logs:/opt/sonarqube/logs
+      - sonarqube_cb_data:/opt/sonarqube/data
+      - sonarqube_cb_extensions:/opt/sonarqube/extensions
+      - sonarqube_cb_logs:/opt/sonarqube/logs
 
   # Host metrics of the CI server, scraped by Prometheus on EC2 #4 (port 9100, VPC only)
   node-exporter:
@@ -52,6 +55,6 @@ services:
       - /:/host:ro,rslave
 
 volumes:
-  sonarqube_data:
-  sonarqube_extensions:
-  sonarqube_logs:
+  sonarqube_cb_data:
+  sonarqube_cb_extensions:
+  sonarqube_cb_logs:
