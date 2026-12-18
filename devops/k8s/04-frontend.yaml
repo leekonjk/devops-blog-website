@@ -14,8 +14,30 @@ spec:
         app: blog-frontend
         tier: presentation
     spec:
+      # Pod hardening (Kubernetes "restricted" Pod Security Standard)
+      automountServiceAccountToken: false   # the app never calls the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000                      # the image's "node" user
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
       containers:
         - name: frontend
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           image: ghcr.io/leekonjk/devops-blog-website-frontend:latest
           ports:
             - containerPort: 4321

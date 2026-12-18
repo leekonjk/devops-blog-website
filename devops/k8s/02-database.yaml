@@ -15,6 +15,7 @@ spec:
         app: blog-database
         tier: database
     spec:
+      automountServiceAccountToken: false   # PostgreSQL never calls the Kubernetes API
       containers:
         - name: postgres
           image: ghcr.io/leekonjk/devops-blog-website-database:latest

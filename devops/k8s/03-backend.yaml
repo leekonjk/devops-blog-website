@@ -18,8 +18,30 @@ spec:
         prometheus.io/port: "4322"
         prometheus.io/path: "/metrics"
     spec:
+      # Pod hardening (Kubernetes "restricted" Pod Security Standard)
+      automountServiceAccountToken: false   # the app never calls the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000                      # the image's "node" user
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
       containers:
         - name: backend
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           image: ghcr.io/leekonjk/devops-blog-website-backend:latest
           ports:
             - containerPort: 4322
