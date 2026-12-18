@@ -1,0 +1,704 @@
+// Builds DevOps-Project-Report.docx from the text below and the PNGs in ./screenshots.
+// Missing screenshots become yellow "SCREENSHOT NEEDED" boxes. Save the PNG under the
+// exact name shown in the box, then run:  node build-report.cjs
+const fs = require('fs');
+const path = require('path');
+const {
+  Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, ImageRun, Table, TableRow,
+  TableCell, WidthType, ShadingType, BorderStyle, Footer, Header, PageNumber, PageBreak,
+  TableOfContents, LevelFormat,
+} = require('docx');
+
+const SHOTS = path.join(__dirname, 'screenshots');
+const FONT = 'Calibri';
+const CONTENT_W = 9026; // A4 width minus 1" margins, in DXA
+const IMG_MAX_W = 600;  // px
+
+// ---------- helpers ----------
+function runs(text, base = {}) {
+  // **bold** and `code` inline markup
+  return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).filter(Boolean).map((t) => {
+    if (t.startsWith('**')) return new TextRun({ text: t.slice(2, -2), bold: true, ...base });
+    if (t.startsWith('`')) return new TextRun({ text: t.slice(1, -1), font: 'Consolas', size: 20, ...base });
+    return new TextRun({ text: t, ...base });
+  });
+}
+const P = (t, opts = {}) => new Paragraph({ children: runs(t), spacing: { after: 120 }, alignment: AlignmentType.JUSTIFIED, ...opts });
+const H1 = (t) => (listInst++, new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(t)], pageBreakBefore: true }));
+const H2 = (t) => (listInst++, new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(t)] }));
+const H3 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_3, children: [new TextRun(t)] });
+const B = (t, level = 0) => new Paragraph({ children: runs(t), numbering: { reference: 'bullets', level }, spacing: { after: 60 } });
+let listInst = 0;
+const N = (t) => new Paragraph({ children: runs(t), numbering: { reference: 'steps', level: 0, instance: listInst }, spacing: { after: 60 } });
+
+function code(lines) {
+  return lines.map((l, i) => new Paragraph({
+    children: [new TextRun({ text: l || ' ', font: 'Consolas', size: 18 })],
+    shading: { type: ShadingType.CLEAR, fill: 'F2F4F7', color: 'auto' },
+    spacing: { after: 0, before: i === 0 ? 80 : 0, line: 260 },
+    indent: { left: 144, right: 144 },
+    ...(i === lines.length - 1 ? { spacing: { after: 160, line: 260 } } : {}),
+  }));
+}
+
+const border = { style: BorderStyle.SINGLE, size: 4, color: 'BFC5CE' };
+const borders = { top: border, bottom: border, left: border, right: border };
+function table(headers, rows, widths) {
+  const total = widths.reduce((a, b) => a + b, 0);
+  const cell = (text, i, head) => new TableCell({
+    width: { size: widths[i], type: WidthType.DXA },
+    borders,
+    shading: head ? { type: ShadingType.CLEAR, fill: '1F3A5F', color: 'auto' } : undefined,
+    margins: { top: 60, bottom: 60, left: 100, right: 100 },
+    children: [new Paragraph({ children: runs(String(text), head ? { bold: true, color: 'FFFFFF', size: 20 } : { size: 20 }) })],
+  });
+  return [new Table({
+    width: { size: total, type: WidthType.DXA },
+    columnWidths: widths,
+    rows: [
+      new TableRow({ tableHeader: true, children: headers.map((h, i) => cell(h, i, true)) }),
+      ...rows.map((r) => new TableRow({ children: r.map((c, i) => cell(c, i, false)) })),
+    ],
+  }), new Paragraph({ spacing: { after: 120 }, children: [] })];
+}
+
+let figNo = 0;
+const missing = [];
+function pngSize(file) {
+  const b = fs.readFileSync(file);
+  return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+}
+const allFigs = [];
+const ORDER = [...fs.readFileSync(__filename, 'utf8').matchAll(/\.\.\.fig\('([^']+)'/g)].map((m) => m[1]);
+const F = (name) => { const i = ORDER.findIndex((f) => f.startsWith(name)); if (i < 0) throw new Error('no figure ' + name); return i + 1; };
+const FR = (a, b) => `Figs ${F(a)}–${F(b)}`;
+function fig(file, caption, needed, maxW = IMG_MAX_W) {
+  allFigs.push(file);
+  figNo += 1;
+  const full = path.join(SHOTS, file);
+  const cap = new Paragraph({
+    alignment: AlignmentType.CENTER, spacing: { after: 200 },
+    children: [new TextRun({ text: `Figure ${figNo}: `, bold: true, italics: true, size: 20 }), new TextRun({ text: caption, italics: true, size: 20 })],
+  });
+  if (fs.existsSync(full)) {
+    const { w, h } = pngSize(full);
+    const scale = Math.min(1, maxW / w);
+    return [new Paragraph({
+      alignment: AlignmentType.CENTER, spacing: { before: 120, after: 60 }, keepNext: true,
+      children: [new ImageRun({ type: 'png', data: fs.readFileSync(full), transformation: { width: Math.round(w * scale), height: Math.round(h * scale) } })],
+    }), cap];
+  }
+  missing.push({ fig: figNo, file, needed });
+  return [new Paragraph({
+    alignment: AlignmentType.CENTER, spacing: { before: 120, after: 60 }, keepNext: true,
+    shading: { type: ShadingType.CLEAR, fill: 'FFF4CC', color: 'auto' },
+    border: { top: { style: BorderStyle.DASHED, size: 8, color: 'C98A00', space: 8 }, bottom: { style: BorderStyle.DASHED, size: 8, color: 'C98A00', space: 8 }, left: { style: BorderStyle.DASHED, size: 8, color: 'C98A00', space: 8 }, right: { style: BorderStyle.DASHED, size: 8, color: 'C98A00', space: 8 } },
+    children: [
+      new TextRun({ text: 'SCREENSHOT NEEDED', bold: true, color: '8A5A00' }),
+      new TextRun({ text: `Save as: screenshots/${file}`, break: 1, font: 'Consolas', size: 18 }),
+      new TextRun({ text: needed, break: 1, size: 20 }),
+    ],
+  }), cap];
+}
+
+// ---------- content ----------
+const cover = [
+  new Paragraph({ spacing: { before: 1800 }, alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'DevOps Semester Project — Final Report', size: 28, color: '555555' })] }),
+  new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 300, after: 200 }, children: [new TextRun({ text: 'DevForge Notes', bold: true, size: 64, color: '1F3A5F' })] }),
+  new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 600 }, children: [new TextRun({ text: 'An end-to-end DevSecOps pipeline that builds, scans, tests, deploys, autoscales and monitors a 3-tier web application on AWS with Kubernetes', size: 28 })] }),
+  ...table(['Field', 'Details'], [
+    ['Student name(s)', '[Your name / group members]'],
+    ['Roll number(s)', '[Roll no.]'],
+    ['Course', '[DevOps — course code]'],
+    ['Instructor', '[Instructor name]'],
+    ['Department / University', '[Department, University]'],
+    ['Submission date', 'December 2026'],
+    ['Source code', 'github.com/leekonjk/devops-blog-website'],
+  ], [2800, 6226]),
+];
+
+const body = [];
+const add = (...x) => body.push(...x.flat());
+
+// Table of contents
+add(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: true, children: [new TextRun('Table of Contents')] }),
+  new TableOfContents('Table of Contents', { hyperlink: true, headingStyleRange: '1-2' }));
+
+// 1 Abstract
+add(H1('1. Abstract'),
+  P('This project takes a real 3-tier web application, **DevForge Notes** (an Astro server-rendered frontend, a Node.js REST API and a PostgreSQL 16 database), and runs it through a fully automated DevSecOps lifecycle on Amazon Web Services. **Terraform** creates the network and four EC2 servers, **Ansible** configures all of them, and **Jenkins** runs an 11-stage pipeline on every push to GitHub: build and check the code, run three security scanners (**SonarQube**, **Trivy**, **VirusTotal**), build three **Docker** images, test them end to end with **Selenium** on a throw-away copy of the stack, push them to the GitHub Container Registry and roll them out to a two-node **Kubernetes (K3s)** cluster.'),
+  P('In production, an **NGINX Ingress** controller load-balances visitors across the frontend pods, and a **Horizontal Pod Autoscaler (HPA)** adds or removes pods based on CPU. **Prometheus** and **Grafana** monitor the servers, the cluster and the application, and **Filebeat + Logstash** collect the application logs. A load test of 10,261 requests over three minutes drove the frontend from 2 to 6 pods. After the HPA was retuned, a second load run scaled it to 16 pods, with average CPU back under its target.'));
+
+// 2 Introduction
+add(H1('2. Introduction and Objectives'),
+  H2('2.1 Problem statement'),
+  P('Deploying a web application by hand is slow, error-prone and hard to repeat. Nobody checks the code for vulnerabilities, the servers drift apart over time, and nobody knows the application is overloaded until users complain. DevOps practice replaces these manual steps with version-controlled, automated and observable ones.'),
+  H2('2.2 Objectives'),
+  N('Keep all application **and** infrastructure code in Git as the single source of truth.'),
+  N('Provision the cloud infrastructure as code (Terraform), so it can be rebuilt or destroyed with one command.'),
+  N('Configure every server automatically and idempotently (Ansible).'),
+  N('Package each tier as a Docker image and run it on Kubernetes with self-healing, rolling updates and autoscaling.'),
+  N('Build a CI/CD pipeline (Jenkins) in which a security problem or a failing test stops the release.'),
+  N('Shift security left with static analysis, dependency/image scanning and artifact hash verification.'),
+  N('Monitor infrastructure, cluster and application metrics, and centralise logs.'),
+  N('Show, under real load, that the system scales horizontally.'),
+  H2('2.3 Scope'),
+  P('The project covers the 10 DevOps tool categories listed in Section 5. The application itself (the blog) was already working. This report covers how it is built, delivered and operated, not its features.'));
+
+// 3 Application
+add(H1('3. The Application: DevForge Notes'),
+  P('DevForge Notes is a technical blog about Unity, AI game development, Google Play and cloud/DevOps. Its three tiers map directly onto three containers:'),
+  ...table(['Tier', 'Technology', 'Container / port', 'Responsibility'], [
+    ['1 — Presentation', 'Astro (SSR) on Node 22', 'blog-frontend :4321', 'Renders pages, search, RSS/sitemap, newsletter form; exposes /healthz'],
+    ['2 — Application', 'Node.js REST API', 'blog-backend :4322', 'Posts, admin studio auth (Better Auth, JWT, CSRF), Prometheus /metrics'],
+    ['3 — Data', 'PostgreSQL 16', 'blog-database :5432', 'Persistent storage (Kubernetes StatefulSet + PersistentVolume)'],
+  ], [1700, 2000, 2000, 3326]),
+  P('Security design inside the app: unauthenticated requests to `/api/*` on the public tier return **404** (stealth), the admin studio requires an HttpOnly session plus a short-lived JWT and a CSRF token, and the backend `/metrics` endpoint requires a bearer token. Every HTTP request is logged as one JSON line (time, tier, method, path, status, duration), so Logstash can parse it.'),
+  ...fig('fig01-live-blog.png', 'The deployed blog served through the NGINX Ingress on the K3s master\'s public IP (http://98.92.151.207).'));
+
+// 4 Architecture
+add(H1('4. System Architecture'),
+  P('The system runs on four EC2 instances inside one AWS VPC (`10.20.0.0/16`, region us-east-1). The developer\'s laptop (Windows + WSL Ubuntu) is only the control node: it runs Terraform and Ansible, and pushes code to GitHub.'),
+  P('All architecture figures in this report are drawn in a publication style (monochrome, Arial, uniform line weights, numbered flows), so they stay readable when printed in black and white.'),
+  ...fig('fig02-architecture.png', 'System architecture. Numbered arrows: (1) git push; (2) Jenkins polls GitHub and clones the commit; (3) images pushed to GHCR; (4) kubectl apply through the K3s API; (5) public HTTP to the NGINX Ingress; (6) logs to Logstash and metrics to Prometheus; (7) monitoring config shipped over a restricted SSH key; (8) Terraform and Ansible from the admin workstation.'),
+  ...table(['Server', 'Role', 'Main services', 'Ports'], [
+    ['EC2 #1 — CI & Security', 'Build, scan, test, push, deploy', 'Jenkins, SonarQube, Docker, Trivy, Selenium Chrome', '22, 8080, 9000'],
+    ['EC2 #2 — K3s master', 'Control plane + load balancer', 'K3s server, NGINX Ingress, frontend/backend pods, HPA', '80, 443, 6443'],
+    ['EC2 #3 — K3s worker', 'Extra capacity', 'K3s agent, frontend/backend/database pods', 'VPC only'],
+    ['EC2 #4 — Observability', 'Monitoring & logging', 'Prometheus, Grafana, Logstash, node-exporter', '3000, 9090, 5044 (VPC)'],
+  ], [2100, 2100, 3326, 1500]),
+  H2('4.1 Request flow'),
+  N('A visitor opens `http://<master-ip>/`. K3s\'s ServiceLB exposes the NGINX Ingress controller on port 80.'),
+  N('The Ingress routes `/` to the `blog-frontend` Service, which spreads requests across all frontend pods on both nodes.'),
+  N('The frontend calls the `blog-backend` ClusterIP Service (never exposed to the internet).'),
+  N('The backend talks to PostgreSQL. A NetworkPolicy allows **only** the backend to reach port 5432.'),
+  H2('4.2 Delivery flow'),
+  P('`git push` → Jenkins (polls GitHub every 2 minutes) → verify → SonarQube → Trivy FS → VirusTotal → Docker build → Trivy image → Selenium E2E → push to `ghcr.io` → `kubectl apply` (rolling update) → ship monitoring config to EC2 #4.'),
+  H2('4.3 Network design'),
+  B('VPC `10.20.0.0/16` with one public subnet `10.20.1.0/24`; chosen so it does **not** overlap K3s\'s pod network (`10.42.0.0/16`) or service network (`10.43.0.0/16`).'),
+  B('Three security groups (CI, K8s nodes, observability). SSH and admin UIs (Jenkins, SonarQube, Grafana, Prometheus) are restricted to the admin\'s IP via `admin_cidr_blocks`; only port 80 on the master is public.'),
+  B('Metrics and logs travel inside the VPC only (NodePort 30432 for backend metrics, 5044 for Filebeat → Logstash).'),
+  ...fig('fig04a-aws-network.png', 'AWS network design: one VPC and public subnet, an internet gateway, and one security group per server role with its inbound rules. Only ports 80/443 on the Kubernetes nodes are open to the whole internet.'));
+
+// 5 Tools
+add(H1('5. DevOps Tools Used (10 Categories)'),
+  P('The project uses ten DevOps tool categories. The versions below were read from the running systems in December 2026 (for example `terraform version`, `k3s --version`, `trivy --version` and the running container images), not copied from documentation.'),
+  ...table(['#', 'Category', 'Tool (version)', 'Runs on', 'Where in the repository'], [
+    ['1', 'Version control', 'Git 2.43, GitHub (private repo)', 'Workstation, GitHub', 'Whole repository'],
+    ['2', 'Containerization', 'Docker 29.10, Docker Compose 5.8', 'All servers', 'frontend/, backend/, database/ Dockerfiles; docker-compose*.yml'],
+    ['3', 'Orchestration', 'K3s v1.37.4 (Kubernetes), NGINX Ingress v1.12.1, HPA autoscaling/v2, Kustomize', 'EC2 #2, #3', 'devops/k8s/*.yaml'],
+    ['4', 'Infrastructure as Code', 'Terraform 1.17.3, AWS provider 5.100, local provider 2.9', 'Workstation', 'devops/terraform/'],
+    ['5', 'Configuration management', 'Ansible core 2.16.3', 'Workstation → 4 servers', 'devops/ansible/playbook.yml'],
+    ['6', 'CI/CD', 'Jenkins 2.580.3 (primary), GitHub Actions (manual backup)', 'EC2 #1', 'devops/Jenkinsfile, .github/workflows/ci-cd.yml'],
+    ['7', 'Testing', 'node:test (110 unit/integration tests), Selenium Grid (Chrome 131), hey (load)', 'EC2 #1, workstation', 'backend/test/, tests/e2e/, docker-compose.test.yml'],
+    ['8', 'Monitoring', 'Prometheus 3.2.1, Grafana 11.5.2, node-exporter 1.8.2, kube-state-metrics, cAdvisor', 'EC2 #4 (+ exporters on all)', 'devops/monitoring/'],
+    ['9', 'Logging', 'Filebeat 8.17.3 (DaemonSet) → Logstash 8.17.3', 'EC2 #2, #3 → EC2 #4', 'devops/monitoring/logstash.conf, ansible/files/filebeat-daemonset.yaml.j2'],
+    ['10', 'Security (DevSecOps)', 'SonarQube Community Build 26.12 + SonarScanner CLI 8.5, Trivy 0.77, VirusTotal API', 'EC2 #1', 'sonar-project.properties, Jenkinsfile, scripts/virustotal-scan.mjs'],
+  ], [400, 1500, 2900, 1500, 2726]),
+  H2('5.1 Supporting tools'),
+  ...table(['Tool', 'Used for'], [
+    ['WSL 2 (Ubuntu 24.04) on Windows 11', 'The admin workstation: Terraform, Ansible, kubectl and SSH run from Linux, with the repository at ~/blog'],
+    ['AWS CLI 2.44', 'Listing the four EC2 instances from the terminal (Section 6.2)'],
+    ['kubectl 1.38', 'Inside the Jenkins image: deploys manifests and waits for rollouts'],
+    ['GitHub Container Registry (GHCR)', 'Private registry for the three images, tagged with the commit SHA'],
+    ['Ubuntu 24.04.5 LTS', 'Operating system of all four EC2 servers'],
+    ['Better Auth', 'Admin login library in the backend; its routes are covered by the integration tests'],
+    ['VS Code', 'Editing the code, manifests and playbooks'],
+    ['devops/scripts/allow-my-ip.sh', 'One command that lets the admin\'s current IP through the firewalls when it changes'],
+  ], [3200, 5826]));
+
+// 6 Implementation
+add(H1('6. Implementation — Step by Step'),
+  H2('6.1 Version control (Git & GitHub)'),
+  P('All code lives in one private GitHub repository (`leekonjk/devops-blog-website`): the application tiers, Dockerfiles, Kubernetes manifests, Terraform, Ansible, the Jenkinsfile and the Grafana dashboards. Infrastructure changes therefore go through the same history and review as code changes. Every push to `main` is picked up by Jenkins automatically.'),
+  H3('Repository layout'),
+  ...table(['Path', 'Contents'], [
+    ['frontend/', 'Tier 1: Astro SSR site, Dockerfile'],
+    ['backend/src, backend/test', 'Tier 2: REST API, Dockerfile, 110 node:test unit and integration tests'],
+    ['database/', 'Tier 3: PostgreSQL image with schema and seed data'],
+    ['devops/terraform/', 'AWS infrastructure (main.tf, variables.tf, outputs.tf)'],
+    ['devops/ansible/', 'Playbook, CI compose file, Jenkins image, Filebeat template'],
+    ['devops/k8s/', 'Kubernetes manifests + kustomization.yaml'],
+    ['devops/monitoring/', 'Prometheus, Grafana (dashboards as code) and Logstash configuration'],
+    ['devops/Jenkinsfile, .github/workflows/', 'The CI/CD pipelines'],
+    ['devops/scripts/', 'Operational scripts (allow-my-ip.sh)'],
+    ['tests/e2e/, docker-compose*.yml', 'Selenium end-to-end test and the local / test stacks'],
+  ], [3300, 5726]),
+  H3('Commit history and conventions'),
+  P('By 19 December 2026 the repository had **34 commits** on `main`, including one merge commit (about 35,000 lines added). Commits follow the **Conventional Commits** format `type(scope): summary`, so the history reads as a changelog and each commit says which part of the system it changed (scopes used: k8s, jenkins, terraform, ansible, monitoring, security, sonarqube, backend, frontend, docker, auth, ingress, ci, devops).'),
+  ...table(['Type', 'Commits', 'Meaning', 'Example from this project'], [
+    ['fix', '16', 'A bug or security fix', '`fix(security): close SSRF/rate-limit bypasses, add unit tests and coverage`'],
+    ['feat', '9', 'A new capability', '`feat(k8s): HPA scales 2-16 pods with fast scale-up to hold CPU near 50-60%`'],
+    ['chore', '2', 'Maintenance, no behaviour change', '`chore: configure leekonjk/devops-blog-website repo, GHCR images & author metadata`'],
+    ['test', '1', 'Tests only', '`test(backend): integration tests for the /api/auth routes`'],
+    ['(none)', '6', 'Initial uploads, the Copilot branch commits and the merge commit', '`first commit`, `Merge pull request #1: fix Trivy action reference in CI`'],
+  ], [900, 900, 2300, 4926]),
+  ...fig('fig03c-git-traceability.png', 'Git-to-production traceability (top) and the commit history by day and by Conventional Commit type (bottom). Every image tag is a commit SHA.'),
+  H3('Branching and merging'),
+  P('The project uses **trunk-based development**: most work is committed in small, self-contained commits directly to `main`, and the pipeline acts as the gate. This suits a single developer with a strong CI pipeline, because every commit is built, scanned and tested before it can reach the cluster, and a bad commit is undone with `git revert`.'),
+  P('Changes from outside the main line go through a **feature branch and pull request**. The GitHub Copilot coding agent opened branch `copilot/fix-verify-tier-1-2-job` with pull request **#1**, "Fix Trivy action reference in CI", as a draft. It changes one line in the backup GitHub Actions workflow, from `aquasecurity/trivy-action@0.30.0` to `@v0.30.0`. Before merging, the change was reviewed:'),
+  B('**Is it correct?** The GitHub API returns 404 for the tag `0.30.0` and finds `v0.30.0`, so the old reference could never run and the new one can.'),
+  B('**Does it conflict?** The branch was older than `main`, which had changed the same file since. A local test merge (`git merge-tree`) found no conflicts.'),
+  B('**Is it small and isolated?** One file, one line, in a workflow that only runs on manual trigger.'),
+  P('The pull request was then marked ready and merged with a **merge commit** (`6c1fa97`, not a squash), so the history keeps the branch\'s own two commits and shows where it joined `main`. The merge was itself a push to `main`, so Jenkins built it automatically (build #25, SUCCESS).'),
+  ...code(['git log --oneline --graph -6', '*   6c1fa97 Merge pull request #1: fix Trivy action reference in CI', '|\\', '| * 550c8d4 Fix Trivy action release reference', '| * b7ad0dc Initial plan', '* | d71675c test(backend): integration tests for the /api/auth routes', '* | 3a6db82 fix(backend): resolve SonarQube reliability and maintainability issues']),
+  ...code(['gh pr view 1                         # review the description and diff', 'git merge-tree --write-tree origin/main origin/copilot/fix-verify-tier-1-2-job',
+    '                                     # ^ conflict check before merging', 'gh pr ready 1 && gh pr merge 1 --merge   # merge commit, keeps branch history']),
+  ...fig('fig03d-github-pr-merged.png', 'Pull request #1 after the merge, from the GitHub CLI: state Merged, the branch it came from, the one-line diff, and the merge commit 6c1fa97 joining the branch into main.', 'GitHub → Pull requests → Closed → #1 "Fix Trivy action reference in CI": the purple "Merged" badge, "merged commit 6c1fa97 into main", and the Files changed tab with the one-line diff.'),
+  H3('Secrets never enter Git'),
+  P('`.gitignore` blocks every file that could hold a secret, so a careless `git add .` cannot leak one:'),
+  ...code(['.env  .env.*  (!.env.example is allowed)      # application secrets', 'devops/terraform/*.tfstate* *.tfvars *.tfplan     # state, admin IPs, plans', 'devops/k8s/*secrets*.yaml                       # real Kubernetes secrets', 'devops/monitoring/metrics-token  k8s-token      # Prometheus bearer tokens']),
+  H3('From commit to running pod'),
+  P('Jenkins records which commit each build used, and the image tag is that commit\'s SHA, so every release can be traced in both directions. The last eleven builds:'),
+  ...table(['Build', 'Commit', 'Trigger', 'Result', 'Duration'], [
+    ['#15', '927fd2b', 'git push (SCM change)', 'SUCCESS', '133 s'],
+    ['#16', 'd3b09e2', 'git push (SCM change)', 'SUCCESS', '129 s'],
+    ['#17', '0985778', 'git push (SCM change)', 'SUCCESS', '130 s'],
+    ['#18', '0985778', 'manual re-run', 'FAILURE', '188 s'],
+    ['#19', 'e9fc913', 'git push (SCM change)', 'SUCCESS', '256 s'],
+    ['#20', '8ff4105', 'manual', 'SUCCESS', '215 s'],
+    ['#21', 'c2aed47', 'git push (SCM change)', 'SUCCESS', '139 s'],
+    ['#22', '1aa0389', 'git push (SCM change)', 'SUCCESS', '149 s'],
+    ['#23', '3a6db82', 'git push (SCM change)', 'SUCCESS', '163 s'],
+    ['#24', 'd71675c', 'git push (SCM change)', 'SUCCESS', '143 s'],
+    ['#25', '6c1fa97 (merge of PR #1)', 'merge into main (SCM change)', 'SUCCESS', '151 s'],
+  ], [900, 1500, 3000, 1800, 1826]),
+  H3('Everyday commands'),
+  ...code(['git status && git diff                          # review the change', 'git add <files> && git commit -m "fix(k8s): ..."', 'git push origin main                            # Jenkins picks it up within 2 minutes', 'git log --oneline --graph --decorate            # history', 'git show <sha>                                  # what a release contained', 'git revert <sha> && git push                    # roll back through the same pipeline']),
+  ...fig('fig03-github-repo.png', 'A commit on main in the GitHub repository (Conventional Commit message, author, changed files).', 'GitHub repo main page AND the Commits page showing recent commits (e.g. "feat(k8s): HPA scales 2-16 pods…").'),
+  ...fig('fig03b-github-commit-diff.png', 'The same commit\x27s diff: the new "Deploy Monitoring Config" stage added to the Jenkinsfile, so pipeline changes are versioned like application code.'));
+
+add(H2('6.2 Infrastructure as Code (Terraform)'),
+  P('Terraform (`devops/terraform/main.tf`) declares the whole AWS footprint: VPC, internet gateway, public subnet and route table, three security groups, and the four EC2 instances (created with one `for_each` over a map of roles). It also writes the **Ansible inventory file** from the instances\' IP addresses, so configuration can start right after provisioning with no copy-pasting of IPs. The configuration requires Terraform `>= 1.6.0` (1.17.3 was used) and pins the providers `hashicorp/aws ~> 5.0` (5.100 installed) and `hashicorp/local ~> 2.5` (2.9 installed).'),
+  ...fig('fig04d-iac-workflow.png', 'Infrastructure-as-Code workflow: Terraform creates the AWS resources and generates the Ansible inventory; one idempotent playbook (5 plays, 50 tasks) then configures every server.'),
+  H3('The servers'),
+  ...table(['Key (for_each)', 'Name', 'Instance type', 'Disk', 'Security group'], [
+    ['ci_server', 'devforge-blog-01-ci-security', 'm7i-flex.large (2 vCPU, 8 GiB)', '40 GiB gp3, encrypted', 'ci_security'],
+    ['k8s_master', 'devforge-blog-02-k8s-master', 't3.small', '16 GiB gp3, encrypted', 'k8s_nodes'],
+    ['k8s_worker', 'devforge-blog-03-k8s-worker', 't3.small', '16 GiB gp3, encrypted', 'k8s_nodes'],
+    ['observability', 'devforge-blog-04-monitoring-logs', 't3.small', '20 GiB gp3, encrypted', 'observability'],
+  ], [1500, 2800, 2000, 1500, 1226]),
+  P('Every instance enforces **IMDSv2** (`http_tokens = "required"`), which blocks the classic SSRF attack on the EC2 metadata service, and every root disk is encrypted. A `user_data` script sets the host name and installs Python, so Ansible can connect straight away.'),
+  H3('Variables'),
+  ...table(['Variable', 'Default', 'Purpose'], [
+    ['aws_region / project_name', 'us-east-1 / devforge-blog', 'Where to build, and the prefix for every resource name'],
+    ['vpc_cidr / public_subnet_cidr', '10.20.0.0/16 / 10.20.1.0/24', 'Network ranges that do not collide with K3s'],
+    ['ci_instance_type, k8s_*_type, observability_type', 't3.medium / t3.small', 'Instance sizes (CI overridden to m7i-flex.large in terraform.tfvars)'],
+    ['admin_cidr_blocks', '0.0.0.0/0 (override!)', 'Fixed admin IPs allowed to SSH and the admin UIs'],
+    ['admin_current_ip', '"" (empty)', 'The admin\'s current IP, written by allow-my-ip.sh'],
+    ['key_name / ansible_ssh_key_path', '"" / ~/.ssh/id_ed25519', 'EC2 key pair and the key path written into the inventory'],
+  ], [3000, 2400, 3626]),
+  H3('Operating the infrastructure safely'),
+  P('Operating the live environment exposed three operational problems, each solved in code (commit 9e7690f):'),
+  B('**A plain apply would have destroyed every server.** The AMI is looked up with `most_recent = true`. When Canonical published a newer Ubuntu image, `terraform plan` suddenly showed **"5 to add, 3 to change, 5 to destroy"**: all four servers, with Jenkins, SonarQube, the cluster and the monitoring data, would have been replaced. The plan was read before applying, and a `lifecycle { ignore_changes = [ami, user_data] }` block now keeps running servers; a server is only rebuilt on purpose with `terraform apply -replace=…`. A plain plan now reports "No changes".'),
+  B('**The admin\'s home IP changes.** Security groups only accept IP ranges, not DNS names, so a new home IP locked the admin out of SSH, Jenkins, SonarQube and Grafana. `devops/scripts/allow-my-ip.sh` detects the current public IP, writes it to `admin-ip.auto.tfvars` (git-ignored), shows the plan and applies **only** the three security groups (`-target`), never the instances. A new variable, `admin_current_ip`, is merged with the fixed list in `local.admin_cidrs`, which every admin rule uses.'),
+  B('**The CI disk filled up.** At 91% full, SonarQube\'s search engine would refuse to write its indexes. The CI root volume was grown from 24 to 40 GiB by changing one number: the plan was "0 to add, 1 to change, 0 to destroy", AWS resized the disk while the server kept running, and `growpart` + `resize2fs` extended the filesystem (18 GiB free afterwards).'),
+  ...code(['./devops/scripts/allow-my-ip.sh     # detect IP, preview, apply 3 SGs', 'terraform plan                      # must say "0 to destroy"', 'terraform apply -replace=\'aws_instance.fleet["ci_server"]\'  # on purpose only']),
+  ...table(['Resource', 'Purpose'], [
+    ['aws_vpc, aws_subnet, aws_internet_gateway, aws_route_table', 'Isolated network 10.20.0.0/16 with internet access'],
+    ['aws_security_group × 3', 'Least-privilege firewall per role (CI, K8s nodes, observability)'],
+    ['aws_instance.fleet (for_each × 4)', 'CI server, K3s master, K3s worker, observability server (Ubuntu 24.04)'],
+    ['local_file.ansible_inventory', 'Generates the Ansible inventory from the real IPs'],
+  ], [4200, 4826]),
+  ...code(['cd devops/terraform', 'cp terraform.tfvars.example terraform.tfvars   # key pair, SSH key path, admin IP', 'terraform init', 'terraform validate', 'terraform plan', 'terraform apply            # creates VPC + 4 EC2 servers', 'terraform output']),
+  ...fig('fig04-terraform-apply.png', 'Drift check with terraform apply -refresh-only: every AWS resource (VPC, subnet, 3 security groups, 4 instances) still matches the code. 0 added, 0 changed, 0 destroyed.', 'WSL terminal: end of `terraform apply` ("Apply complete! Resources: N added") and the `terraform output` IPs.'),
+  ...fig('fig04b-terraform-outputs.png', 'terraform output: the private and public IP of each server and the service URLs (blog load balancer, Jenkins, SonarQube, Grafana, Prometheus).'),
+  ...fig('fig04c-terraform-state-list.png', 'terraform state list: every resource Terraform manages, including the generated Ansible inventory file.'),
+  ...fig('fig05-aws-ec2-instances.png', 'The four EC2 instances, listed with the AWS CLI from the WSL workstation: all running in us-east-1a, with their private (10.20.1.x) and public IPs.', 'AWS Console → EC2 → Instances: the 4 devforge-blog instances in "Running" state (names, types, IPs visible).'));
+
+add(H2('6.3 Configuration management (Ansible)'),
+  P('One idempotent playbook (`devops/ansible/playbook.yml`, five plays) turns four bare Ubuntu servers into the whole platform. It is safe to re-run: tasks only change what is not already in the desired state.'),
+  ...table(['Play', 'Hosts', 'Tasks', 'What it does'], [
+    ['1', 'all', '4', 'Core packages, UFW with SSH allowed first, Docker Engine and a swap file on the CI and observability servers (no swap on K3s nodes: the kubelet refuses to start with swap)'],
+    ['2', 'k8s_master', '19', 'Firewall; K3s server with Traefik disabled; NGINX Ingress with metrics for IP-only requests; namespace; ConfigMap; random Secrets; SMTP secret; GHCR pull secret; Filebeat DaemonSet; exporters; reads the join token and kubeconfig; copies the manifests'],
+    ['3', 'k8s_worker', '2', 'Firewall; installs the K3s agent and joins the master with its token'],
+    ['4', 'observability', '9', 'Firewall; monitoring config; backend metrics token and kubelet scraper token; generated Prometheus targets; the sync script Jenkins may run; starts Prometheus, Grafana and Logstash'],
+    ['5', 'ci_server', '16', 'vm.max_map_count for SonarQube; firewall; kubeconfig for Jenkins; deploy key for EC2 #4 with a pinned host key; builds and starts Jenkins and SonarQube; prints the Jenkins admin password once'],
+  ], [650, 1350, 750, 6276]),
+  H3('Techniques that make the playbook safe to re-run'),
+  ...table(['Technique', 'Example in playbook.yml', 'Why'], [
+    ['Groups from the generated inventory', '`hosts: k8s_master`, `hostvars[groups[\'observability\'][0]].private_ip`', 'Plays find each other\'s IPs without any hard-coded address'],
+    ['Run only when needed', '`args: creates: /var/jenkins_home/.ssh/obs_deploy`; `if ! systemctl is-active k3s`', 'Expensive steps (installing K3s, generating keys) run once'],
+    ['Honest change reporting', '`changed_when: "\'created\' in swap_result.stdout"`', 'The PLAY RECAP shows "changed" only when something really changed'],
+    ['Secrets generated once', '"Generate blog-secrets once with random values (never overwritten)"', 'Re-running never rotates the database password under a running database'],
+    ['Data passed between hosts', '`slurp` the K3s token and kubeconfig on the master, use them on the worker and CI server', 'The cluster joins and Jenkins gets API access with no manual copying'],
+    ['Least-privilege automation key', 'Jenkins\' SSH key on EC2 #4 is restricted to one forced command (the monitoring sync), and its host key is pinned', 'A stolen Jenkins key cannot open a shell on the monitoring server'],
+  ], [2200, 3900, 2926]),
+  ...code(['cd devops/ansible', 'ansible-playbook playbook.yml --syntax-check', 'ansible all -m ping', 'ansible-playbook playbook.yml -e ghcr_user=<github-user> -e ghcr_pull_token=<PAT>']),
+  P('Secrets are never committed. Ansible generates the database password, JWT secrets and the metrics token at random and stores them only as a Kubernetes Secret (`blog-secrets`) and on the Prometheus server.'),
+  ...fig('fig06-ansible-ping.png', 'Ansible reaching all four servers.', 'WSL terminal: `ansible all -m ping` with 4 green "SUCCESS / pong" results.'),
+  P('The playbook was re-run on 19 December 2026, days after the first deployment, to prove it is idempotent. The first attempt failed on one task: the Jenkins image rebuild hit a one-off TLS error (curl exit code 35) while downloading a tool. The old Jenkins container kept running, because Docker only replaces a container after its new image builds. Running the same command again succeeded:'),
+  ...fig('fig07-ansible-play-recap.png', 'Re-running the playbook against the live platform (19 Dec 2026): failed=0 and unreachable=0 on all four servers, and almost every task reports ok (already in the desired state). The 2 "changed" tasks are the docker compose up commands, which Ansible cannot tell apart from a real change. The secret-generating and password tasks are skipped because the work was already done.', 'WSL terminal: the PLAY RECAP at the end of `ansible-playbook playbook.yml` (ok/changed counts, failed=0 for all 4 hosts).'));
+
+add(H2('6.4 Containerization (Docker)'),
+  P('Each tier has its own Dockerfile. The frontend and backend use multi-stage builds on `node:22-alpine` (dependencies and build in one stage, a small runtime image in the final stage, running as a non-root user). The database image extends the official PostgreSQL 16 image with the schema and seed data. Locally, `docker compose up` starts the whole 3-tier stack. `docker-compose.test.yml` defines the throw-away test stack plus a Selenium Chrome container, which the pipeline uses.'),
+  ...fig('fig08a-frontend-dockerfile.png', 'frontend/Dockerfile in the repository: a two-stage build (builder → runner) that ships only the compiled site and production dependencies, runs as the non-root "node" user and declares a health check.'),
+  P('How the frontend Dockerfile is built up (the backend follows the same pattern):'),
+  ...table(['Lines', 'Instruction(s)', 'Why'], [
+    ['1–6', '`FROM node:22-alpine AS builder`, `npm ci`, `npm run build`, `npm prune --omit=dev`', 'Install exact locked dependencies, compile the Astro site, then drop development packages'],
+    ['8–12', '`FROM node:22-alpine AS runner`, `ENV …`', 'A fresh, small runtime image: build tools and source code never reach production'],
+    ['16–18', '`apk upgrade`, `rm -rf` npm/npx/yarn', 'Patches Alpine packages and removes package managers the runtime never uses but which carry CVEs (keeps the Trivy image gate green)'],
+    ['20–22', '`COPY --from=builder …`', 'Copies only dist/, node_modules and package.json from the builder stage'],
+    ['24', '`USER node`', 'The container runs as an unprivileged user (uid 1000), never as root'],
+    ['26–27', '`HEALTHCHECK … /healthz`', 'Docker marks the container unhealthy if the server stops answering (Kubernetes uses its own probes in production)'],
+    ['29', '`CMD ["node", "./dist/server/entry.mjs"]`', 'Starts Node directly (exec form): signals reach the process for a clean shutdown'],
+  ], [900, 3600, 4526]),
+  H3('Backend and database images'),
+  ...table(['Image', 'Base', 'Stages', 'Key choices', 'Size'], [
+    ['frontend', 'node:22-alpine', 'builder → runner', 'Compiled Astro output only; user node; /healthz health check', '695 MB'],
+    ['backend', 'node:22-alpine', 'deps → runner', '`npm ci --omit=dev` (no dev packages); npm/yarn removed; user node; `wget /api/health` health check; `CMD ["node", "src/server.mjs"]`', '301 MB'],
+    ['database', 'postgres:16-alpine', 'single', 'Copies `init.sql` into `/docker-entrypoint-initdb.d/`, so the schema is created on first start', '435 MB'],
+  ], [1200, 1700, 1500, 3526, 1100]),
+  P('Image sizes are as stored on the CI server (uncompressed). Both Node images run as the unprivileged `node` user, and both remove npm and yarn from the runtime stage: the application never calls them, but their bundled libraries carried a CRITICAL CVE that made the Trivy gate fail (commit 62d003e).'),
+  H3('Compose files'),
+  ...table(['File', 'Services', 'Used for'], [
+    ['docker-compose.yml', 'database, backend, frontend, nginx, prometheus, grafana (+ volume pgdata)', 'Running the whole stack on one machine during development'],
+    ['docker-compose.test.yml', 'database-test, backend-test, frontend-test, selenium', 'The throw-away stack that Jenkins builds for every E2E test (project name devforge-test-<build>), run with the same read-only, non-root restrictions as production'],
+    ['devops/ansible/files/ci-stack.compose.yml', 'jenkins, sonarqube, node-exporter', 'The CI server itself (SonarQube pinned to 26.12.0.136340-community)'],
+  ], [2800, 3200, 3026]),
+  ...code(['docker compose up -d --build     # local 3-tier stack', 'docker compose ps', 'docker images | grep devops-blog-website       # SHA-tagged images on the CI server']),
+  P('Images are tagged with the 7-character Git commit SHA (plus `latest`), so every deployment can be traced to the exact commit that produced it, and rolled back to it.'),
+  ...fig('fig08-docker-build.png', 'Images built by the pipeline on the CI server (EC2 #1): one image per tier, each tagged with the Git commit (e9fc913, 8ff4105, c2aed47) and latest.', 'Jenkins → latest build → "Build Docker Images" stage log (3 images built), OR `docker images | grep devops-blog-website` on the CI server.'));
+
+add(H2('6.5 CI/CD pipeline (Jenkins)'),
+  P('Jenkins runs on EC2 #1 and uses the declarative pipeline in `devops/Jenkinsfile`, loaded with "Pipeline script from SCM". Jenkins is firewalled to the admin\'s IP, so GitHub webhooks cannot reach it. Instead it **polls GitHub every two minutes** (`pollSCM(\'H/2 * * * *\')`). `disableConcurrentBuilds()` stops two deployments from racing each other. Credentials (the SonarQube token and the GHCR username/PAT; a VirusTotal API key is optional) are stored in the Jenkins credential store and injected only into the steps that need them.'),
+  ...table(['#', 'Stage', 'What it does', 'Fails the build when'], [
+    ['1', 'Checkout', 'Clones the repo; derives the image tag from the commit SHA', 'Repo unreachable'],
+    ['2', 'Verify Tier 1 & Tier 2', '`npm ci`, `node --check`, **110 unit and integration tests with LCOV coverage**, `astro check` + production build', 'Syntax/type error, failing test or build failure'],
+    ['3', 'Security: SonarQube SAST', 'Static analysis + coverage import with SonarScanner CLI 8.5 (image 12.5.0.4351_8.5.0) against SonarQube 26.12', 'Scanner error'],
+    ['4', 'Security: Trivy FS Scan', 'Dependency CVEs, leaked secrets and Dockerfile/Kubernetes/Terraform misconfigurations (HIGH/CRITICAL)', 'Report-only'],
+    ['5', 'Security: VirusTotal', 'SHA-256 manifest of build artifacts; looked up on VirusTotal when an API key is configured', 'Malicious hash found (with API key)'],
+    ['6', 'Build Docker Images', 'Builds database, backend and frontend images', 'Build error'],
+    ['7', 'Security: Trivy Image Scan', 'Scans the built images', '**Fixable CRITICAL CVE** in backend/frontend'],
+    ['8', 'E2E Test: Selenium', 'Starts a temporary 3-tier stack + Selenium Grid and runs browser and HTTP checks', 'Any assertion fails'],
+    ['9', 'Push Images to Registry', 'Pushes SHA-tagged and latest images to ghcr.io', 'Auth/push error'],
+    ['10', 'Deploy to Kubernetes', 'Renders manifests with the new tag, one `kubectl apply`, waits for rollout', 'Rollout timeout'],
+    ['11', 'Deploy Monitoring Config', 'Ships Prometheus/Grafana/Logstash config to EC2 #4 over a restricted SSH key', 'Validation failure'],
+  ], [450, 2100, 3976, 2500]),
+  ...fig('fig09a-pipeline-flow.png', 'The 11-stage Jenkins pipeline. Shaded boxes with a heavy border are quality or security gates; any stage error also fails the build.'),
+  ...fig('fig09-jenkins-stage-view.png', 'Jenkins build #8: every pipeline stage passed (green).'),
+  ...fig('fig10-jenkins-latest-build.png', 'Jenkins build #17, "Started by an SCM change": a git push triggered it automatically. All 12 stages green in 2 min 10 s, including "Deploy Monitoring Config".', 'Jenkins → latest build (e.g. #15) stage view with ALL stages green incl. "Deploy Monitoring Config", and the header reading "Started by an SCM change". Also capture the Build History list.'),
+  ...fig('fig11-jenkins-credentials.png', 'Jenkins credential store: the SonarQube token and the GitHub registry login (registry-creds). Secret values are never displayed.', 'Manage Jenkins → Credentials: shows IDs sonar-token, registry-creds, virustotal-api-key (values are masked, safe to show).', 400),
+  P('**GitHub Actions** (`.github/workflows/ci-cd.yml`) is kept as a manually triggered backup pipeline. It runs the same verify, Trivy and image-build steps on GitHub-hosted runners, in case the Jenkins server is down.'));
+
+add(H2('6.6 Security — DevSecOps'),
+  P('Security is enforced at four points in the pipeline, not after release:'),
+  H3('SonarQube (SAST — code quality and security)'),
+  P('The SonarQube server on EC2 #1 analyses the source code for bugs, vulnerabilities, security hotspots, code smells, duplication and test coverage. The project is configured in `sonar-project.properties`. The scanner runs as the `sonarsource/sonar-scanner-cli` container, authenticated with a token held in Jenkins. What the first scans found, and how each finding was fixed, is described in Section 6.7.'),
+  H3('Trivy (dependency, secret and container image scanning)'),
+  P('Trivy runs twice. The filesystem scan checks `package-lock.json` dependencies and looks for secrets committed by mistake. The image scan checks the OS packages and libraries in the built images. The image scan is a **hard gate**: a fixable CRITICAL vulnerability in the backend or frontend image fails the build, so it can never be deployed. The PostgreSQL base image is reported but not gated, because its CVEs come from upstream. The filesystem scan (`--exit-code 0`) is report-only: in build #21 it listed 4 dependency issues (1 CRITICAL: Astro 6.4.8, fixed in 7.2.8) plus Kubernetes/Terraform misconfiguration findings, which are tracked as follow-up work rather than blocking the release.'),
+  ...fig('fig13-trivy-report.png', 'Jenkins build #21, read from the build log on the CI server: the Trivy image gate (--severity CRITICAL --exit-code 1) finds 0 CRITICAL vulnerabilities in the backend image, so the stage passes. The frontend image gave the same result.', 'Jenkins → latest build → "Security: Trivy Image Scan" (or FS Scan) log showing the Trivy summary table (Total: … CRITICAL: 0).'),
+  H3('VirusTotal (artifact integrity)'),
+  P('`scripts/virustotal-scan.mjs` computes a SHA-256 manifest of the build artifacts and looks each hash up in the VirusTotal API, a check against known-malicious files in the supply chain. Without an API key it still prints the hash manifest. No VirusTotal key is configured on this Jenkins server, so in build #21 the stage produced the manifest and skipped the online lookup (last line of the next figure); adding a free VirusTotal key as the `virustotal-api-key` credential enables the lookup with no code change.'),
+  ...fig('fig14-virustotal-manifest.png', 'Build #21, stage "Security: VirusTotal Hash Verification": SHA-256 hashes of the server, auth, security and frontend entry files. The online lookup was skipped because no API key is configured.', 'Jenkins → latest build → "Security: VirusTotal Hash Verification" log showing the SHA-256 list and the VirusTotal result.'),
+  H3('Runtime security'),
+  B('Kubernetes **NetworkPolicy**: only the backend pods may connect to the database on port 5432.'),
+  B('Secrets live in Kubernetes Secrets generated by Ansible, never in Git. `01-config.example.yaml` contains placeholders only.'),
+  B('Admin UIs and SSH are restricted to the admin IP by the security groups. The backend has no public endpoint.'),
+  B('The backend `/metrics` endpoint requires a bearer token; Prometheus holds the token.'),
+  B('**Pod hardening** (Kubernetes "restricted" profile): backend and frontend pods run as non-root user 1000 with a read-only root filesystem, no privilege escalation, all Linux capabilities dropped, the RuntimeDefault seccomp profile and no service-account token. The Selenium E2E stack runs under the same restrictions, so the pipeline proves the hardened containers work before they are deployed.'));
+
+add(H2('6.7 SonarQube Findings and Remediation'),
+  P('The first complete SonarQube analysis failed the Quality Gate. Rather than lowering the bar, every finding was investigated, fixed in the code where it was a real issue, and verified. This section records the before state, the fixes and the after state.'),
+  H3('Before: the first analysis'),
+  ...fig('fig12a-sonarqube-gate-failed.png', 'First analysis: Quality Gate Failed. Coverage on new code 0.0% (required 80%) and Security Hotspots Reviewed 0.0% (required 100%).'),
+  ...fig('fig12b-sonarqube-13-hotspots.png', '13 security hotspots to review: 2 HIGH (Command Injection in scripts/start-3tier.mjs), 8 MEDIUM (Denial of Service through slow regular expressions) and 3 LOW.'),
+  ...fig('fig12c-sonarqube-overview-before.png', 'Project overview before remediation: 4 Bugs (C), 0 Vulnerabilities, Hotspots Reviewed 0.0% (E), 27 Code Smells, 0.0% Coverage.'),
+  H3('Remediation'),
+  ...table(['Finding (rule)', 'Root cause', 'Fix', 'Commit'], [
+    ['Command Injection ×2, HIGH (S4721)', 'The local launcher ran `npm` through a shell (`shell: true`), so arguments could be read as shell commands', 'Every child process is started with the absolute Node.js binary and a fixed argument array, never through a shell', 'e9fc913'],
+    ['Denial of Service ×8, MEDIUM (S5852 ReDoS)', 'Regular expressions with overlapping quantifiers (front matter, headings, e-mail, RSS/Atom parsing, slash trimming) can backtrack for minutes on crafted input', 'Replaced by linear-time string scanners (`backend/src/text-scan.mjs`, `frontend/src/lib/html.ts`, `paths.ts`). Proven identical to the old regexes on 60,000 random inputs; a 200,000-character attack string now takes under 1 ms', 'e9fc913, a2e27fb'],
+    ['Weak hash, LOW (S4790)', 'SHA-1 used to build feed item IDs', 'SHA-256; duplicate feed items are still detected by URL', 'a2e27fb'],
+    ['Hardcoded IP, LOW (S1313)', '`169.254.169.254` written literally in the SSRF block list', 'Replaced by a range check that blocks all of 169.254.0.0/16 (and more, see below)', 'a2e27fb'],
+    ['Code smells ×27', 'Nested ternaries, nested template literals, an unused variable, overly complex functions', '18 refactored into small named helpers, behaviour verified by 5,000 randomised SEO-audit comparisons. The remaining complexity warnings in the authentication handlers were left until integration tests existed (see the SonarQube upgrade below)', 'a2e27fb'],
+    ['Bug (CSS, S4662)', 'Tailwind CSS v4 `@custom-variant` directive is unknown to SonarQube\'s CSS parser', 'Reviewed false positive, excluded for that one rule and file with a documented reason in `sonar-project.properties`', 'a2e27fb'],
+    ['Coverage 0.0%', 'The project had no unit tests', '81 unit tests (`node:test`) for security, parsing, SEO, feeds, OTP and cache code, later 110 with the auth integration tests; Jenkins produces an LCOV report that SonarQube imports', 'a2e27fb'],
+  ], [2050, 2450, 3576, 950]),
+  ...fig('fig12d-sonarqube-3-hotspots.png', 'After the first round of fixes: 13 hotspots reduced to 3 (one remaining regular expression, SHA-1, the hardcoded IP), all fixed in the next commit.'),
+  H3('Beyond the scanner: manual security review'),
+  P('Reading the security module to write its unit tests uncovered two vulnerabilities that no scanner reported:'),
+  B('**SSRF bypass through IPv6.** The URL guard for RSS sources compared host names, but `new URL()` keeps IPv6 literals in brackets (`[::1]`), so the IPv6 checks never ran. `http://[::ffff:169.254.169.254]/`, the AWS metadata service written as an IPv4-mapped IPv6 address, was accepted. The guard now normalises the host and also blocks IPv4-mapped/compatible IPv6, unique-local and link-local ranges, `localhost.`, `*.localhost`, `*.internal` and 100.64.0.0/10. 24 unit tests pin each case.'),
+  B('**Rate-limit bypass.** The client IP for login rate limiting was the **first** `X-Forwarded-For` entry, which the client controls. It is now the last entry, the one written by our own ingress proxy.'),
+  H3('Unit tests and coverage'),
+  ...table(['Module', 'What the tests cover', 'Line coverage'], [
+    ['security.mjs', 'SSRF guard, JWT signing/verification (incl. alg "none"), CSRF tokens, cookies, prototype-pollution filter, body size limit, rate limiter', '98%'],
+    ['text-scan.mjs', 'Equivalence with the replaced regexes, hostile-input timing, Markdown/HTML helpers', '100%'],
+    ['seo.mjs', 'SEO audit scoring, post validation, front-matter parsing', '78%'],
+    ['cache.mjs', 'TTL expiry, prefix invalidation, LRU eviction', '100%'],
+    ['otp.mjs', 'OTP codes, hashing, e-mail masking and sending (through the test mail server)', '100%'],
+    ['auth.mjs', '29 integration tests: real HTTP requests to the real login code and Better Auth on a throw-away SQLite database (setup, two-step sign-in, lockout, rate limits, sessions, CSRF, sign-out)', '91%'],
+    ['feeds.mjs, db.mjs', 'RSS/Atom parsing, FAQ generation; database access is exercised through the auth tests', '39% / 42%'],
+    ['**All backend code**', '110 tests', '**70.8%**'],
+  ], [1700, 5626, 1700]),
+  P('SonarQube reports coverage over the whole project, including the frontend, whose pages are tested end to end by Selenium rather than by unit tests. Its project-wide figure (60.3%) is therefore lower than the backend figure above.'),
+  H3('Scanner compatibility problem and the SonarQube upgrade'),
+  P('After the fixes, one analysis passed the gate but reported only 289 lines of CSS. The analysis warning explained why: the `latest` scanner image had moved to Node.js 22, which the SonarQube 9.9 LTS server cannot use for JavaScript/TypeScript analysis, so those files were silently skipped. A green result was therefore not trusted at face value.'),
+  ...fig('fig12e-scanner-node22-warning.png', 'Analysis warning: the scanner\'s Node.js 22 is not supported by this SonarQube version (16 or 18 required).'),
+  P('Pinning the older scanner `sonar-scanner-cli:5.0.1` (Node.js 18, commit c2aed47) did **not** solve it. Build #21\'s log showed the JavaScript analyser crashing and the TypeScript analyser rejecting the Astro `tsconfig.json` (`moduleResolution: "bundler"` is unknown to SonarQube 9.9), skipping 19 files. The real cause was the server\'s age, so SonarQube itself was upgraded (commit 1aa0389):'),
+  B('Server: SonarQube 9.9 LTS → **Community Build 26.12.0** (`sonarqube:26.12.0.136340-community`), on fresh data volumes because the old embedded database cannot be migrated. The 9.9 volumes were kept on the server for a rollback.'),
+  B('Scanner: pinned to `sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0` (SonarScanner CLI 8.5), upgraded together with the server.'),
+  B('The CI disk was grown to 40 GiB first (Section 6.2), because SonarQube\'s search engine stops writing above 90% disk use.'),
+  P('Build #22 then analysed the whole code base for the first time: **4,685 lines** (JavaScript 3,374, TypeScript 1,021, CSS 290) in 36 files, with no analyser errors.'),
+  H3('What the full analysis found, and how the gate was made green honestly'),
+  ...table(['Build', 'Commit', 'Quality gate', 'What happened'], [
+    ['#22', '1aa0389', 'Passed', 'First full scan: 0 security issues, but 2 reliability issues (rating C) and 3 maintainability issues; coverage 44.2%'],
+    ['#23', '3a6db82', '**Failed**', 'Fixed all 3 issues: `Number.parseInt` instead of `parseInt` (S7773, twice) and `handleAuthRoutes` no longer returns a value nobody reads (S3516). The changed lines were in untested auth code, so **coverage on new code was 5.4%** against the required 80%'],
+    ['#24', 'd71675c', '**Passed**', '29 integration tests for the auth routes added. Coverage on new code **89.5%**, overall coverage **60.3%**, 0 open issues'],
+  ], [800, 1100, 1300, 5826]),
+  P('The failed gate in build #23 was a real finding, not noise: the most security-sensitive part of the backend, the login flow, had no tests. It could have been hidden, because the next unrelated commit would have reset the "new code" window, but it was fixed properly instead. The new tests (`backend/test/auth.test.mjs`) start the real login code and the real Better Auth library behind an HTTP server, on a throw-away SQLite database, with a small in-process mail server that catches the emailed 6-digit codes. They prove that only the owner\'s email can register, that a password alone never yields a session, that codes are single-use and lock after 5 wrong guesses, that both login steps are rate-limited per IP, and that revoking a session needs the CSRF token.'),
+  H3('After'),
+  ...fig('fig12-sonarqube-after.png', 'SonarQube Community Build 26.12 after build #24, overall code: Quality Gate Passed, 0 open security, reliability and maintainability issues (all rated A), 0 security hotspots, 60.3% coverage, 0.7% duplication over 4.7k lines.', 'SonarQube → project DevForge 3-Tier Blog → Summary → Overall Code tab (http://184.195.116.92:9000/summary/overall?id=devforge-3tier-blog), full browser width: Passed, A ratings, 0 issues, 60.3% coverage.'));
+
+add(H2('6.8 Testing (Selenium end-to-end)'),
+  P('Before any image is pushed, the pipeline starts a **throw-away copy** of the full 3-tier stack plus a Selenium Chrome Grid with Docker Compose (project name `devforge-test-<build>`). It waits for `/healthz?ready=1` (which also confirms database connectivity), then for the Selenium Grid to report ready, and then runs `tests/e2e/selenium-smoke.mjs`:'),
+  B('`/healthz?ready=1` returns 200 and the home page renders the "DevForge Notes" heading.'),
+  B('Server-side search `/search?q=Unity` returns 200.'),
+  B('Hidden admin API paths return **404** on the public tier (stealth check).'),
+  B('`/studio` redirects unauthenticated users to `/studio/login`.'),
+  B('A real Chrome session opened through WebDriver loads the home page.'),
+  P('The test stack is always torn down (`docker compose down -v` in a `post { always }` block), so the CI server does not fill up with leftover containers.'),
+  ...fig('fig15-selenium-e2e.png', 'Build #21, stage "E2E Test": a throw-away copy of all three tiers starts and turns healthy, Selenium Grid comes up, the HTTP checks and the headless-Chrome test pass (E2E_SUITE_PASSED), and the stack is removed.', 'Jenkins → latest build → "E2E Test: Selenium & Ephemeral 3-Tier Stack" log showing "Selenium Grid ready." and "[E2E HTTP] … checks PASSED" / the Selenium session lines.'));
+
+add(H2('6.9 Container registry (GHCR)'),
+  P('Images that passed every gate are pushed to the **GitHub Container Registry** as `ghcr.io/leekonjk/devops-blog-website-{database,backend,frontend}`, tagged with both the commit SHA and `latest`. The cluster pulls them using an image-pull secret that Ansible created.'),
+  ...fig('fig16-ghcr-packages.png', 'The three images in GitHub Packages.', 'GitHub → your profile → Packages: the 3 packages (…-frontend, …-backend, …-database) with recent versions/tags.'),
+  ...fig('fig16b-ghcr-image-tags.png', 'Frontend image versions: each tag (0985778, d3b09e2, 927fd2b) is the commit SHA that produced it, plus latest, so every deployment can be traced to its commit and rolled back.'));
+
+add(H2('6.10 Orchestration (Kubernetes / K3s)'),
+  P('K3s, a lightweight certified Kubernetes distribution, runs on two nodes: the master (control plane + workloads) and one worker. The manifests in `devops/k8s/` are applied with Kustomize:'),
+  ...table(['Manifest', 'Object(s)', 'Purpose'], [
+    ['00-namespace.yaml', 'Namespace devforge', 'Isolates all app resources'],
+    ['01-config.example.yaml', 'ConfigMap + Secret (placeholders)', 'Documents every setting; the real values are generated by Ansible'],
+    ['02-database.yaml', 'StatefulSet + headless Service + PVC', 'PostgreSQL with persistent storage and stable identity'],
+    ['03-backend.yaml', 'Deployment + ClusterIP + NodePort (metrics)', 'API pods with liveness/readiness probes'],
+    ['04-frontend.yaml', 'Deployment + ClusterIP', 'SSR frontend pods with CPU requests (needed by the HPA)'],
+    ['05-ingress.yaml', 'Ingress (class nginx)', 'Layer-7 load balancer on port 80'],
+    ['06-networkpolicy.yaml', 'NetworkPolicy', 'Only backend → database on 5432'],
+    ['07-hpa.yaml', 'HorizontalPodAutoscaler (autoscaling/v2)', 'Scales frontend pods on CPU'],
+  ], [2200, 3100, 3726]),
+  P('`kustomization.yaml` lists every manifest except `01-config.example.yaml`, and sets the namespace once for all of them. The example file is deliberately left out: applying it would overwrite the random database password and metrics token that Ansible generated.'),
+  ...fig('fig17e-k8s-topology.png', 'Kubernetes objects and how a request travels through them: Ingress → frontend Service → frontend pods (scaled by the HPA) → backend Service → backend → database Service → PostgreSQL StatefulSet with its volume. Side boxes show the policies and configuration that act on each object.'),
+  H3('Resources, probes and scaling'),
+  ...table(['Workload', 'Replicas', 'CPU request / limit', 'Memory request / limit', 'Health probes'], [
+    ['blog-frontend (Deployment)', '2–16 (HPA)', '100m / 500m', '96 Mi / 448 Mi', 'liveness `/healthz`, readiness `/healthz?ready=1` (checks the backend and database too)'],
+    ['blog-backend (Deployment)', '1', '100m / 500m', '160 Mi / 320 Mi', 'liveness and readiness `/api/health`'],
+    ['blog-database (StatefulSet)', '1', '100m / 500m', '128 Mi / 384 Mi', 'readiness probe; 5 GiB PersistentVolumeClaim'],
+  ], [2200, 1100, 1500, 1700, 2526]),
+  P('CPU **requests** are what the HPA measures against: "50% CPU" means half of the 100m request on average across the frontend pods. The **limits** stop one busy pod from starving the other pods on a small t3.small node. The Ingress has two rules pointing at the same Service (`/search` and `/`), so that NGINX labels search traffic separately in its metrics and Grafana can show it in its own panel.'),
+  P(`**Zero-downtime deployments.** The Deploy stage renders the manifests with the new image tag and applies them **once**, giving a single rolling update per release. Readiness probes stop traffic from reaching a new pod until it is healthy, and \`kubectl rollout status\` makes Jenkins wait for, and verify, the rollout. Figure ${F('fig29-')} (Section 6.13) shows a rolling update completing while the site was under load.`),
+  H3('The manifests'),
+  ...fig('fig17a-k8s-namespace.png', '00-namespace.yaml: every application resource lives in the devforge namespace.', '', 380),
+  ...fig('fig17b-k8s-config-example.png', '01-config.example.yaml: non-secret settings in a ConfigMap, credentials in a Secret. The committed file holds placeholders only; on AWS, Ansible creates blog-config and blog-secrets with random values, so no real secret is ever stored in Git.'),
+  ...fig('fig17c-k8s-database-statefulset.png', '02-database.yaml: PostgreSQL as a StatefulSet (stable identity and persistent volume). The password is injected from the blog-secrets Secret with secretKeyRef, never written in the manifest.'),
+  ...fig('fig17d-k8s-backend-security-context.png', '03-backend.yaml: the backend Deployment with Prometheus scrape annotations and the pod hardening settings.'),
+  P('Every application pod carries the settings of the Kubernetes **restricted** Pod Security Standard:'),
+  ...table(['Setting', 'Value', 'Protects against'], [
+    ['runAsNonRoot / runAsUser', 'true / 1000', 'A compromised process having root inside the container'],
+    ['readOnlyRootFilesystem', 'true (+ in-memory /tmp)', 'An attacker writing or replacing files in the image'],
+    ['allowPrivilegeEscalation', 'false', 'Gaining more privileges through setuid binaries'],
+    ['capabilities.drop', 'ALL', 'Kernel-level abilities such as raw sockets or changing file ownership'],
+    ['seccompProfile', 'RuntimeDefault', 'Dangerous system calls (the kernel attack surface)'],
+    ['automountServiceAccountToken', 'false', 'Using a stolen pod token to talk to the Kubernetes API'],
+  ], [2700, 2300, 4026]),
+  P('The Selenium E2E stage starts the test containers with the same restrictions (read-only, no capabilities, user 1000), so a release that cannot run hardened fails before it reaches the cluster.'),
+  H3('The running cluster'),
+  ...fig('fig17-kubectl-cluster-overview.png', 'Both nodes Ready; database, backend and two frontend pods spread across master and worker; Services, Ingress and HPA in namespace devforge.'),
+  ...code(['kubectl get nodes -o wide', 'kubectl get pods,svc,ingress,hpa -n devforge -o wide', 'kubectl kustomize devops/k8s | kubectl apply -f -          # what the Deploy stage runs (with the SHA tag)', 'kubectl rollout status deployment/blog-frontend -n devforge', 'kubectl rollout undo deployment/blog-frontend -n devforge   # instant rollback to the previous ReplicaSet']));
+
+add(H2('6.11 Monitoring (Prometheus & Grafana)'),
+  P('EC2 #4 runs Prometheus and Grafana with Docker Compose. Prometheus scrapes seven jobs:'),
+  ...table(['Job', 'Endpoint', 'Gives us'], [
+    ['blog-backend', 'NodePort 30432 /metrics (bearer token)', 'HTTP requests by status, DB up/latency, post & subscriber counts, memory'],
+    ['ingress-nginx', 'NodePort 30254', 'Requests/sec, status codes, latency percentiles at the load balancer'],
+    ['kube-state-metrics', 'NodePort 30808', 'Pod phases, restarts, HPA desired/current replicas'],
+    ['kubelet-cadvisor', ':10250/metrics/cadvisor (both nodes)', 'Per-pod CPU and memory'],
+    ['node-exporter', ':9100 on all 4 servers', 'CPU, memory, disk, network, load of every server'],
+    ['prometheus', 'localhost:9090', 'Self-monitoring'],
+  ], [2000, 3100, 3926]),
+  ...fig('fig18-prometheus-targets-1.png', 'Prometheus target health: backend, ingress-nginx and kube-state-metrics all UP.'),
+  ...fig('fig19-prometheus-targets-2.png', 'Prometheus target health: cAdvisor on both nodes and node-exporter on all four servers UP.'),
+  ...fig('fig18a-observability-flow.png', 'Observability data flows: Prometheus pulls metrics from five kinds of exporters; logs are pushed from the pods through Filebeat to Logstash.'),
+  P('Grafana is provisioned **as code**: the Prometheus data source and the dashboards are YAML/JSON files in `devops/monitoring/grafana-provisioning/`, and the pipeline\'s last stage ships them to the server. The main dashboard, **"DevForge: Full-Stack DevOps Observability"**, has rows for Overview, Traffic & Load Balancing, Kubernetes & Autoscaling, and Servers.'),
+  ...fig('fig20-grafana-fullstack-overview.png', 'Overview row: website, backend and database UP; 5 published posts; 4 servers up; 0 pod restarts; 0.00% 5xx error rate.'),
+  ...fig('fig21-grafana-3tier-overview.png', 'The earlier "DevForge 3-Tier Blog Overview" dashboard: DB up, published vs. draft articles, DB ping latency, backend memory.'),
+  ...fig('fig22-grafana-traffic-under-load.png', 'Traffic & Load Balancing row during the load test: requests/sec by status and p50/p95/p99 latency.', 'Grafana Full-Stack dashboard, "Traffic & Load Balancing" row WHILE a load test is running, with Requests/sec > 0 and the latency graph drawn (not "No data").'));
+
+add(H2('6.12 Logging (Filebeat → Logstash)'),
+  P('Each backend request produces one structured JSON log line. A **Filebeat DaemonSet** (namespace `logging`) runs on every Kubernetes node, reads the container logs and ships them to **Logstash** on EC2 #4 (port 5044, VPC only). The Logstash pipeline (`devops/monitoring/logstash.conf`) parses the JSON, adds fields, and writes the events to a file and to stdout. Logs therefore survive pod restarts and can be searched in one place.'),
+  ...code(['sudo kubectl get daemonset,pods -n logging -o wide     # on the K3s master', 'docker logs -f obs-logstash                             # on EC2 #4: live event stream', 'docker exec obs-logstash ls -lh /usr/share/logstash/data/   # daily event files']),
+  ...fig('fig23-filebeat-daemonset.png', 'On the K3s master: the Filebeat DaemonSet runs one pod on each node; its config reads only devforge pod logs, adds Kubernetes metadata and ships them to Logstash on EC2 #4 (10.20.1.223:5044).', 'On the master: `kubectl get daemonset,pods -n logging -o wide` showing filebeat pods Running on both nodes.'),
+  ...fig('fig24-logstash-live-logs.png', 'On EC2 #4: Logstash writes every event it receives to a daily file. The latest request events show the pod, the node it ran on, method, path, status and response time.', 'On EC2 #4: `docker logs -f obs-logstash` while you browse the site: JSON events with method, path, status, durationMs.'));
+
+add(H2('6.13 Load testing and autoscaling (HPA)'),
+  P('To prove horizontal scaling, load was generated from the laptop with **hey**, an HTTP load generator, against the public Ingress, while `watch` displayed the HPA and pod state:'),
+  ...code(['sudo apt install -y hey', 'hey -z 3m -c 50 http://98.92.151.207/        # 50 concurrent clients for 3 minutes', 'watch kubectl get hpa -n devforge; kubectl top pods -n devforge; kubectl get pods -n devforge -o wide']),
+  ...fig('fig25-hey-load-test.png', 'hey summary: 10,261 requests in 181.5 s (56.5 req/s); median 0.72 s, p95 1.88 s.'),
+  ...table(['Metric', 'Value'], [
+    ['Duration / concurrency', '181.5 s / 50 clients'],
+    ['Total requests', '10,261'],
+    ['Throughput', '56.5 requests/second'],
+    ['Fastest / average / slowest', '0.233 s / 0.879 s / 3.757 s'],
+    ['Latency p50 / p90 / p95 / p99', '0.719 s / 1.529 s / 1.878 s / 2.342 s'],
+  ], [4500, 4526]),
+  H3('Iteration 1 — HPA 2–6 pods, target 60% CPU'),
+  P(`With the first HPA settings, load pushed average frontend CPU above the 60% target and the HPA scaled out: 3 pods at 63% CPU (Figure ${F('fig26-')}), then the **maximum of 6 pods** at **161%** CPU (Figure ${F('fig27-')}). With 6 pods still at 161%, the HPA had hit its ceiling: the cluster had spare node capacity, but the HPA was not allowed to use it.`),
+  ...fig('fig26-hpa-3-replicas.png', 'Scale-out begins: CPU 63% vs. 60% target → 3 frontend replicas, spread over master and worker.'),
+  ...fig('fig27-hpa-6-replicas-maxed.png', 'HPA at its maximum of 6 replicas, CPU still 161% of target: the HPA ceiling became the bottleneck.'),
+  ...fig('fig28-grafana-hpa-panels.png', 'Grafana "Kubernetes & Autoscaling" row: desired replicas jump to 6 as CPU crosses the 60% line; pods per node and memory per pod follow.'),
+  ...fig('fig29-rolling-update-under-load.png', 'A rolling update during load: the new ReplicaSet\'s pods start (ContainerCreating → Running) while old pods terminate, so the site stays up.'),
+  H3('Iteration 2 — retuned HPA 2–16 pods, target 50% CPU, fast scale-up'),
+  P('`07-hpa.yaml` was changed to `maxReplicas: 16` and `averageUtilization: 50`, with an explicit scaling `behavior`. On scale-up there is no stabilisation window, and every 15 seconds the HPA may double the pod count or add 4 pods, whichever is more. On scale-down it waits 60 seconds and removes at most 50% of the pods every 30 seconds, so pods are not removed between bursts of traffic. The 50% target leaves headroom, because CPU metrics arrive 15–30 seconds after the load.'),
+  P('Under load again, the HPA scaled the frontend to **16 pods** across both nodes and brought average CPU **down to 44%, below the 50% target**, which shows that the bottleneck was resolved.'),
+  ...fig('fig30-hpa-16-replicas.png', 'After retuning: 16 frontend replicas, average CPU 44% against a 50% target.'),
+  ...fig('fig31-grafana-16-pods.png', 'Grafana shows 16 frontend pods; services UP, 0% 5xx errors, 0 pod restarts.'),
+  ...fig('fig32-hpa-scale-down.png', 'After the load stopped, the HPA scaled back down: current and desired replicas are at the minimum of 2, with average CPU about 1–3% against the 50% target.', 'About 2–3 minutes after the load test ends: the `watch kubectl get hpa…` terminal showing REPLICAS back at 2 (low CPU %).'));
+
+add(H2('6.14 Live verification of the deployed application'),
+  P('Two requests from the laptop to the public Ingress confirm that the production stack is healthy and that the security design of Section 3 works on the live deployment:'),
+  ...code([
+    '$ curl -i http://98.92.151.207/healthz?ready=1',
+    'HTTP/1.1 200 OK',
+    '',
+    '$ curl -i http://98.92.151.207/api/posts',
+    'HTTP/1.1 404 Not Found',
+    'cache-control: no-store, private',
+    "content-security-policy: default-src 'self'; script-src 'self' 'unsafe-inline'; ...",
+    "  frame-src 'none'; object-src 'none'; frame-ancestors 'none'",
+    'cross-origin-opener-policy: same-origin',
+    'cross-origin-resource-policy: same-origin',
+    'permissions-policy: camera=(), microphone=(), geolocation=()',
+    'referrer-policy: strict-origin-when-cross-origin',
+    'x-content-type-options: nosniff',
+    'x-frame-options: DENY',
+    'x-robots-tag: noindex, nofollow',
+  ]),
+  ...table(['Check', 'Result', 'What it proves'], [
+    ['`GET /healthz?ready=1`', '**200 OK**', 'The readiness probe passes end to end: the frontend is up and can reach the backend and PostgreSQL through the Kubernetes Services.'],
+    ['`GET /api/posts` (no login)', '**404 Not Found**', 'The admin API is hidden from the public (stealth 404), so attackers cannot even confirm it exists.'],
+    ['Content-Security-Policy', 'Only same-origin scripts, no frames, no plugins', 'Mitigates cross-site scripting (XSS) and data injection.'],
+    ['X-Frame-Options: DENY, frame-ancestors \'none\'', 'Page cannot be embedded', 'Prevents clickjacking.'],
+    ['X-Content-Type-Options: nosniff', 'Browser trusts the declared type', 'Prevents MIME-sniffing attacks.'],
+    ['Cross-Origin-Opener/Resource-Policy: same-origin', 'Isolated browsing context', 'Defends against cross-origin data leaks (Spectre-class attacks).'],
+    ['Permissions-Policy', 'Camera, microphone, geolocation disabled', 'Least privilege for browser features.'],
+    ['Cache-Control: no-store, private; X-Robots-Tag: noindex', 'Not cached, not indexed', 'Error and API responses never end up in caches or search engines.'],
+  ], [2900, 2400, 3726]),
+  ...fig('fig33-curl-security.png', 'Live check from the laptop: readiness probe returns 200, the hidden admin API returns 404 with hardened security headers.', 'WSL terminal showing both curl commands and their full output (the 200 OK and the 404 with security headers).'));
+
+// 7 Results
+add(H1('7. Results and Discussion'),
+  ...table(['Objective', 'Result', 'Evidence'], [
+    ['Automated, repeatable infrastructure', 'VPC + 4 EC2 created by Terraform, configured by one Ansible run', FR('fig04-', 'fig07-')],
+    ['Automated, gated delivery', '11-stage Jenkins pipeline, all stages green, triggered by git push', FR('fig09-', 'fig11-')],
+    ['Security shifted left', 'SonarQube, Trivy (FS + image gate), VirusTotal run on every build; 13 hotspots and 27 code smells remediated; SonarQube upgraded to scan all 4,685 lines; 110 unit and integration tests, 60.3% coverage, gate green', `${FR('fig13-', 'fig14-')}, ${FR('fig12a-', 'fig12-')}`],
+    ['Security verified in production', 'Hidden admin API (404) and hardened HTTP headers (CSP, X-Frame-Options, nosniff…)', `Fig ${F('fig33-')}`],
+    ['Tested before release', 'Selenium E2E on an ephemeral 3-tier stack', `Fig ${F('fig15-')}`],
+    ['Highly available deployment', 'Pods spread over 2 nodes; rolling update with no downtime', `Figs ${F('fig17-')}, ${F('fig29-')}`],
+    ['Observability', '7 Prometheus jobs all UP; Grafana dashboards provisioned as code', FR('fig18-', 'fig22-')],
+    ['Centralised logs', 'Filebeat on every node → Logstash', FR('fig23-', 'fig24-')],
+    ['Elastic scaling', '2 → 6 pods (v1), 2 → 16 pods with CPU back under target (v2)', FR('fig25-', 'fig32-')],
+  ], [2700, 4426, 1900]),
+  P('**Key observation.** Autoscaling only helps when its limits match the capacity available. The first configuration scaled correctly but stopped at 6 pods while CPU was still 161% of the target. The metrics in Grafana showed this, so the fix was based on data: a higher ceiling, a lower target and faster scale-up. This measure → analyse → tune → re-measure loop is the core of the DevOps feedback cycle.'),
+  P('**Throughput note.** The load test client ran on a home internet connection to a single public IP, so the measured latency includes WAN round-trip time and the client\'s own bandwidth. The 0.23 s fastest response is mostly network round-trip time. The server-side cost is visible in Grafana (Ingress latency and pod CPU).'));
+
+// 8 Challenges
+add(H1('8. Challenges and Solutions'),
+  ...table(['Challenge', 'Cause', 'Solution'], [
+    ['GitHub webhooks could not reach Jenkins', 'Jenkins is firewalled to the admin IP only', 'Switched to SCM polling every 2 minutes (pollSCM)'],
+    ['Each release caused two rollouts', 'Applying `:latest` and then `kubectl set image` triggered two rolling updates', 'Render manifests with the commit-SHA tag and apply once (commit a17914c)'],
+    ['Ingress traffic panels empty when visiting by IP', 'NGINX Ingress does not record metrics for requests without a host name', 'Pipeline patches the controller with `--metrics-per-undefined-host=true` (commit d3b09e2)'],
+    ['HPA stuck at max replicas under load', 'maxReplicas 6 was lower than the load required', 'Raised to 16, target 50%, fast scale-up policy (commit 927fd2b)'],
+    ['Selenium E2E failed with ECONNREFUSED', 'The Grid accepts sessions 10–30 s after the container starts', 'Wait for `/wd/hub/status` ready=true before running the tests'],
+    ['Pod network clashes', 'A VPC in 10.42/10.43 would overlap K3s networks', 'VPC chosen as 10.20.0.0/16'],
+    ['Ansible ignored ansible.cfg in WSL', '/mnt/d is world-writable, so Ansible refuses its config; SSH refuses keys there', 'Run from ~/blog inside WSL (rsync copy)'],
+    ['Monitoring config drift', 'Dashboards edited by hand on the server', 'Pipeline stage ships validated config to EC2 #4 over a restricted SSH key'],
+    ['SonarQube Quality Gate failed', '0% coverage, 13 unreviewed hotspots incl. command injection and ReDoS', 'Fixed in code and added 81 unit tests with coverage (Section 6.7)'],
+    ['Quality gate failed again after a small fix', 'The changed lines were in the untested auth handlers (5.4% coverage on new code)', 'Wrote 29 integration tests for the auth routes: 89.5% on new code, gate green (commit d71675c)'],
+    ['SonarQube scanned only CSS', 'The `latest` scanner image switched to Node.js 22, unsupported by SonarQube 9.9 LTS', 'Pinning scanner 5.0.1 was not enough (JS analyser crashed, TS skipped); upgraded the server to SonarQube 26.12 with scanner CLI 8.5 (commit 1aa0389)'],
+    ['A routine terraform plan wanted to destroy all 4 servers', 'The Ubuntu AMI lookup (most_recent) found a newer image', 'lifecycle ignore_changes [ami, user_data]; plans now show 0 to destroy (commit 9e7690f)'],
+    ['Admin locked out after the home IP changed', 'Security groups accept IPs only, not DNS names', 'allow-my-ip.sh: detects the IP and applies only the 3 security groups (commit 9e7690f)'],
+    ['CI disk 91% full', 'Jenkins, SonarQube and Selenium images on a 24 GiB disk', 'Grown in place to 40 GiB (0 destroyed, no reboot) and old test images removed'],
+  ], [2700, 3100, 3226]));
+
+// 9 Cost
+add(H1('9. Cost Management'),
+  P('The four instances are not in the AWS free tier, at roughly $0.10 per hour while running. Because the whole environment is code, it was destroyed after each work session and recreated when needed:'),
+  ...code(['cd devops/terraform && terraform destroy']),
+  P('Rebuilding takes one `terraform apply` and one `ansible-playbook` run. This is a practical benefit of Infrastructure as Code: nothing has to stay running between sessions.'));
+
+// 10 Conclusion
+add(H1('10. Conclusion and Future Work'),
+  P('The project delivers a complete DevSecOps lifecycle for a real 3-tier application. Every layer, from the VPC to the Grafana dashboards, is defined in Git. Every change is verified, security-scanned, tested end to end, and released by an automated rolling update. The running system is monitored at the server, cluster and application levels, and it scales horizontally under load, as the load-test results show.'),
+  H2('Future work'),
+  B('HTTPS with cert-manager and Let\'s Encrypt on the Ingress, with a domain name.'),
+  B('Alerting through Prometheus Alertmanager (e.g. 5xx rate > 1%, pod restarts, disk > 85%) to email or Slack.'),
+  B('GitOps with Argo CD, so the cluster pulls its desired state from Git.'),
+  B('A three-node control plane, or a managed service (EKS), for control-plane high availability; database backups to S3.'),
+  B('Remote Terraform state in S3 with DynamoDB locking for team use.'),
+  B('Elasticsearch + Kibana behind Logstash for full-text log search.'));
+
+// Appendix
+add(H1('Appendix A — Key Commands'),
+  ...code([
+    '# Infrastructure',
+    'terraform init && terraform apply',
+    'ansible-playbook playbook.yml -e ghcr_user=<user> -e ghcr_pull_token=<PAT>',
+    '',
+    '# Cluster',
+    'kubectl get nodes -o wide',
+    'kubectl get pods,svc,ingress,hpa -n devforge -o wide',
+    'kubectl top pods -n devforge',
+    'kubectl rollout status deployment/blog-frontend -n devforge',
+    '',
+    '# Unit tests and coverage (backend/)',
+    'npm test',
+    'npm run test:coverage            # writes backend/coverage/lcov.info for SonarQube',
+    '',
+    '# Load test',
+    'hey -z 3m -c 50 http://<k8s-master-ip>/',
+    '',
+    '# Observability',
+    'http://<obs-ip>:9090/targets      # Prometheus',
+    'http://<obs-ip>:3000              # Grafana',
+    'docker logs -f obs-logstash       # Logstash (EC2 #4)',
+    '',
+    '# Tear down',
+    'terraform destroy',
+  ]));
+
+// ---------- document ----------
+const doc = new Document({
+  features: { updateFields: true },
+  creator: 'DevForge DevOps Project',
+  title: 'DevForge Notes — DevOps Project Report',
+  styles: {
+    default: { document: { run: { font: FONT, size: 22 } } },
+    paragraphStyles: [
+      { id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: FONT, size: 34, bold: true, color: '1F3A5F' }, paragraph: { spacing: { before: 240, after: 160 }, keepNext: true, outlineLevel: 0 } },
+      { id: 'Heading2', name: 'Heading 2', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: FONT, size: 28, bold: true, color: '2E5C8A' }, paragraph: { spacing: { before: 280, after: 120 }, keepNext: true, outlineLevel: 1 } },
+      { id: 'Heading3', name: 'Heading 3', basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: FONT, size: 24, bold: true, color: '333333' }, paragraph: { spacing: { before: 200, after: 80 }, keepNext: true, outlineLevel: 2 } },
+    ],
+  },
+  numbering: {
+    config: [
+      { reference: 'bullets', levels: [{ level: 0, format: LevelFormat.BULLET, text: '•', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 540, hanging: 270 } } } }] },
+      { reference: 'steps', levels: [{ level: 0, format: LevelFormat.DECIMAL, text: '%1.', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 540, hanging: 300 } } } }] },
+    ],
+  },
+  sections: [
+    { properties: { page: { margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 } } }, children: cover },
+    {
+      properties: { page: { margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 }, pageNumbers: { start: 1 } } },
+      headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: 'DevForge Notes — DevOps Project Report', size: 18, color: '888888' })] })] }) },
+      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: ['Page ', PageNumber.CURRENT, ' of ', PageNumber.TOTAL_PAGES_IN_SECTION], size: 18, color: '666666' })] })] }) },
+      children: body.slice(0, 3).concat(body.slice(3)),
+    },
+  ],
+});
+
+Packer.toBuffer(doc).then((buf) => {
+  const out = path.join(__dirname, 'DevOps-Project-Report.docx');
+  fs.writeFileSync(out, buf);
+  console.log(`Wrote ${out} (${figNo} figures, ${missing.length} still need screenshots)`);
+  allFigs.forEach((f, i) => console.log(`#${i + 1} ${f}`));
+  for (const m of missing) console.log(`  Fig ${m.fig}: screenshots/${m.file}`);
+});
