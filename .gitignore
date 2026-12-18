@@ -20,6 +20,7 @@ Thumbs.db
 devops/terraform/.terraform/
 devops/terraform/*.tfstate*
 devops/terraform/*.tfvars
+devops/terraform/*.tfplan
 devops/ansible/inventory.ini
 devops/k8s/*secrets*.yaml
 devops/monitoring/prometheus-ec2-targets.yml

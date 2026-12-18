@@ -102,7 +102,7 @@ resource "aws_security_group" "ci_security" {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = var.admin_cidr_blocks
+    cidr_blocks = local.admin_cidrs
   }
 
   ingress {
@@ -110,7 +110,7 @@ resource "aws_security_group" "ci_security" {
     from_port   = 8080
     to_port     = 8080
     protocol    = "tcp"
-    cidr_blocks = var.admin_cidr_blocks
+    cidr_blocks = local.admin_cidrs
   }
 
   ingress {
@@ -118,7 +118,7 @@ resource "aws_security_group" "ci_security" {
     from_port   = 9000
     to_port     = 9000
     protocol    = "tcp"
-    cidr_blocks = var.admin_cidr_blocks
+    cidr_blocks = local.admin_cidrs
   }
 
   ingress {
@@ -152,7 +152,7 @@ resource "aws_security_group" "k8s_nodes" {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = var.admin_cidr_blocks
+    cidr_blocks = local.admin_cidrs
   }
 
   ingress {
@@ -176,7 +176,7 @@ resource "aws_security_group" "k8s_nodes" {
     from_port   = 6443
     to_port     = 6443
     protocol    = "tcp"
-    cidr_blocks = concat(var.admin_cidr_blocks, [var.vpc_cidr])
+    cidr_blocks = concat(local.admin_cidrs, [var.vpc_cidr])
   }
 
   ingress {
@@ -210,7 +210,7 @@ resource "aws_security_group" "observability" {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = var.admin_cidr_blocks
+    cidr_blocks = local.admin_cidrs
   }
 
   ingress {
@@ -226,7 +226,7 @@ resource "aws_security_group" "observability" {
     from_port   = 3000
     to_port     = 3000
     protocol    = "tcp"
-    cidr_blocks = var.admin_cidr_blocks
+    cidr_blocks = local.admin_cidrs
   }
 
   ingress {
@@ -234,7 +234,7 @@ resource "aws_security_group" "observability" {
     from_port   = 9090
     to_port     = 9090
     protocol    = "tcp"
-    cidr_blocks = var.admin_cidr_blocks
+    cidr_blocks = local.admin_cidrs
   }
 
   ingress {
@@ -261,12 +261,18 @@ resource "aws_security_group" "observability" {
 # --- 4-Server Fleet (Uniform Map) ---
 
 locals {
+  # Static admin CIDRs from terraform.tfvars plus the IP that allow-my-ip.sh detected.
+  admin_cidrs = distinct(concat(
+    var.admin_cidr_blocks,
+    var.admin_current_ip != "" ? ["${var.admin_current_ip}/32"] : []
+  ))
+
   nodes = {
     ci_server = {
       name          = "${var.project_name}-01-ci-security"
       role          = "ci_server"
       instance_type = var.ci_instance_type
-      volume_gb     = 24
+      volume_gb     = 40 # Jenkins + SonarQube Community + Selenium images need room; ES stops writing at 90% disk
       sg_id         = aws_security_group.ci_security.id
     }
     k8s_master = {
@@ -326,6 +332,14 @@ resource "aws_instance" "fleet" {
     Role    = each.value.role
     Project = var.project_name
     Managed = "terraform"
+  }
+
+  # data.aws_ami.ubuntu always resolves to the newest Ubuntu image. Without this,
+  # every new Ubuntu release would make `terraform apply` destroy and recreate all
+  # four servers (wiping Jenkins, SonarQube, K3s and monitoring). Rebuild a server
+  # deliberately with: terraform apply -replace='aws_instance.fleet["ci_server"]'
+  lifecycle {
+    ignore_changes = [ami, user_data]
   }
 }
 

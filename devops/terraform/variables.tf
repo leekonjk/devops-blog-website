@@ -40,6 +40,17 @@ variable "admin_cidr_blocks" {
   default     = ["0.0.0.0/0"]
 }
 
+variable "admin_current_ip" {
+  description = "Your current public IPv4, added to admin_cidr_blocks as /32. Set automatically by devops/scripts/allow-my-ip.sh (admin-ip.auto.tfvars)."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.admin_current_ip == "" || can(cidrhost("${var.admin_current_ip}/32", 0))
+    error_message = "admin_current_ip must be a plain IPv4 address such as 203.0.113.7."
+  }
+}
+
 variable "ci_instance_type" {
   description = "EC2 #1 (Jenkins + SonarQube + Docker + Trivy + Selenium needs ~4GB RAM)"
   type        = string
