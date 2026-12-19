@@ -4,11 +4,14 @@ description: "A landscape Unity 6 Android game drew into a 1080-px strip while t
 pubDate: 2026-12-19
 category: play-store
 tags: ["unity", "android", "vulkan", "mobile", "build"]
+heroImage: /images/posts/unity-android-half-screen-splash-vulkan.png
 hasAffiliateLinks: false
-draft: true
+draft: false
 ---
 
 A landscape-only Unity 6000.5 game built for Android started, showed the Unity splash, and then never fully left it. The game drew into a strip about 1080 pixels wide on one side of the screen. The rest of the screen kept showing the old Unity logo, cut in half. Nothing appeared in the Console, and the same scene ran fine in the Editor.
+
+![Diagram: Half the screen stuck on the splash — Landscape game on Vulkan, then Rotation applied in rendering, then Only a 1080 px strip redraws, then Turn the option off](/images/posts/unity-android-half-screen-splash-vulkan-flow.svg)
 
 ## Root Cause: Vulkan's "Apply Display Rotation During Rendering"
 

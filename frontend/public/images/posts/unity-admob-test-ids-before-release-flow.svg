@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="744" viewBox="0 0 600 744" role="img" aria-label="Test ads until the release build">
+  <rect width="600" height="744" rx="14" fill="#131617"/>
+  <path d="M0 60h600M0 120h600M0 180h600M0 240h600M0 300h600M0 360h600M0 420h600M0 480h600M0 540h600M0 600h600M0 660h600M0 720h600M60 0v744M120 0v744M180 0v744M240 0v744M300 0v744M360 0v744M420 0v744M480 0v744M540 0v744" stroke="#ffffff" stroke-opacity="0.05"/>
+  <text x="36" y="46" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="25" font-weight="bold">Test ads until the release build</text>
+  <rect x="36" y="80" width="528" height="128" rx="12" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="58" y="112" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">STEP 1</text>
+  <text x="58" y="146" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">Develop with sample IDs</text>
+  <text x="58" y="182" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">ca-app-pub-3940256099942544/...</text>
+  <path d="M84 214v26" stroke="#e0534d" stroke-width="3"/><path d="M76 232l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="248" width="528" height="128" rx="12" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="58" y="280" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">STEP 2</text>
+  <text x="58" y="314" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">One AdConfig class</text>
+  <text x="58" y="350" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">every ad unit ID in one place</text>
+  <path d="M84 382v26" stroke="#e0534d" stroke-width="3"/><path d="M76 400l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="416" width="528" height="128" rx="12" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="58" y="448" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">STEP 3</text>
+  <text x="58" y="482" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">ADS_LIVE define + live App ID</text>
+  <text x="58" y="518" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">release configuration only</text>
+  <path d="M84 550v26" stroke="#e0534d" stroke-width="3"/><path d="M76 568l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="584" width="528" height="128" rx="12" fill="#1c2022" stroke="#5fb98a" stroke-opacity="1" stroke-width="2"/>
+  <text x="58" y="616" fill="#5fb98a" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">FIX</text>
+  <text x="58" y="650" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">Check the AAB manifest</text>
+  <text x="58" y="686" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">no sample App ID before upload</text>
+</svg>

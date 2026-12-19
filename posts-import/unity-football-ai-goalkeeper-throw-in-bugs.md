@@ -4,11 +4,14 @@ description: "Debugging a Unity football game AI: a keeper who never chases loos
 pubDate: 2026-12-19
 category: ai-gamedev
 tags: ["unity", "game-ai", "football", "csharp", "fsm"]
+heroImage: /images/posts/unity-football-ai-goalkeeper-throw-in-bugs.png
 hasAffiliateLinks: false
-draft: true
+draft: false
 ---
 
 On a Unity football game built on a commercial football AI kit, playtests kept turning up the same four bugs. Whole teams wandered out of the stadium. Throw-ins were taken from inside the pitch. The goalkeeper watched loose balls roll past him. And no foul was ever given, so there were no free kicks or penalties. Each one turned out to be a small, specific gap in the AI logic.
+
+![Diagram: Four football AI bugs and their causes — Keeper ignores loose balls, then Throw-ins from inside, then Players leave the stadium, then Fix each cause](/images/posts/unity-football-ai-goalkeeper-throw-in-bugs-flow.svg)
 
 ## Bug 1: The Goalkeeper Never Chases a Loose Ball
 

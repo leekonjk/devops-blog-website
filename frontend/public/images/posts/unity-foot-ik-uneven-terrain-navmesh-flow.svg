@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="822" viewBox="0 0 600 822" role="img" aria-label="Foot IK each frame, per foot">
+  <rect width="600" height="822" rx="14" fill="#131617"/>
+  <path d="M0 60h600M0 120h600M0 180h600M0 240h600M0 300h600M0 360h600M0 420h600M0 480h600M0 540h600M0 600h600M0 660h600M0 720h600M0 780h600M60 0v822M120 0v822M180 0v822M240 0v822M300 0v822M360 0v822M420 0v822M480 0v822M540 0v822" stroke="#ffffff" stroke-opacity="0.05"/>
+  <text x="36" y="46" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="25" font-weight="bold">Foot IK each frame, per foot</text>
+  <rect x="36" y="80" width="528" height="154" rx="12" fill="#1c2022" stroke="#e0534d" stroke-opacity="1" stroke-width="2"/>
+  <text x="58" y="112" fill="#e0534d" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">PROBLEM</text>
+  <text x="58" y="146" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">Feet float or clip</text>
+  <text x="58" y="182" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">NavMeshAgent moves the root; the walk clip</text>
+  <text x="58" y="208" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">assumes flat ground</text>
+  <path d="M84 240v26" stroke="#e0534d" stroke-width="3"/><path d="M76 258l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="274" width="528" height="154" rx="12" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="58" y="306" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">STEP 2</text>
+  <text x="58" y="340" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">Raycast down from above the foot</text>
+  <text x="58" y="376" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">start 0.5 m up so ground above the foot is</text>
+  <text x="58" y="402" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">found too</text>
+  <path d="M84 434v26" stroke="#e0534d" stroke-width="3"/><path d="M76 452l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="468" width="528" height="154" rx="12" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="58" y="500" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">STEP 3</text>
+  <text x="58" y="534" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">SetIKPosition + SetIKRotation</text>
+  <text x="58" y="570" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">place the foot on the hit point, tilt it to</text>
+  <text x="58" y="596" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">the normal</text>
+  <path d="M84 628v26" stroke="#e0534d" stroke-width="3"/><path d="M76 646l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="662" width="528" height="128" rx="12" fill="#1c2022" stroke="#5fb98a" stroke-opacity="1" stroke-width="2"/>
+  <text x="58" y="694" fill="#5fb98a" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">FIX</text>
+  <text x="58" y="728" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">Lower the hips</text>
+  <text x="58" y="764" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">by the larger drop, never raise them</text>
+</svg>

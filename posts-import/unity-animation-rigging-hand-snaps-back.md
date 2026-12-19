@@ -4,11 +4,14 @@ description: "Moving a Two Bone IK target in Unity and it snaps back to the anim
 pubDate: 2026-12-19
 category: unity
 tags: ["unity", "animation-rigging", "ik", "animation", "fps"]
+heroImage: /images/posts/unity-animation-rigging-hand-snaps-back.png
 hasAffiliateLinks: false
-draft: true
+draft: false
 ---
 
 I was setting up a soldier holding a rifle with Unity's **Animation Rigging** package. The left hand was supposed to grip the rifle's front through a **Two Bone IK Constraint** targeting an `L_Hand` object. Every time I moved `L_Hand` into position, it jumped back to where it was. Unity also reported that the scene had **no unsaved changes**, even after several moves.
+
+![Diagram: Why the IK hand kept snapping back — Move the L_Hand target, then Animation Preview is on, then Same cause in Play mode, then Preview off, then position](/images/posts/unity-animation-rigging-hand-snaps-back-flow.svg)
 
 ## Root Cause: Animation Window Preview Mode Was On
 

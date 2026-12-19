@@ -4,13 +4,16 @@ description: "Our HPA reacted after traffic had already hit. A 50% CPU target, s
 pubDate: 2026-12-19
 category: cloud-devops
 tags: ["kubernetes", "hpa", "autoscaling", "k3s", "load-testing"]
+heroImage: /images/posts/kubernetes-hpa-fast-scale-up-tuning.png
 hasAffiliateLinks: false
-draft: true
+draft: false
 ---
 
 Our blog frontend runs on a two-node K3s cluster with a HorizontalPodAutoscaler. Under a 200-connection load test, CPU on the existing pods climbed well past target before new pods appeared. When they did, they arrived a few at a time. We wanted average CPU to stay around 50–60% of the request, not spike and then catch up.
 
 Three settings fixed it: a lower target, an explicit `behavior` block, and a smaller memory request so the extra pods could actually be scheduled.
+
+![Diagram: Making the HPA react in time — Metrics are 15-30 s old, then Lower CPU target, then behavior: fast scale-up, then Smaller memory requests](/images/posts/kubernetes-hpa-fast-scale-up-tuning-flow.svg)
 
 ## Why the Default HPA Feels Slow
 

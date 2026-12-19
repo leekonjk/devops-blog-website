@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="776" viewBox="0 0 600 776" role="img" aria-label="Measure AI changes instead of guessing">
+  <rect width="600" height="776" rx="14" fill="#131617"/>
+  <path d="M0 60h600M0 120h600M0 180h600M0 240h600M0 300h600M0 360h600M0 420h600M0 480h600M0 540h600M0 600h600M0 660h600M0 720h600M60 0v776M120 0v776M180 0v776M240 0v776M300 0v776M360 0v776M420 0v776M480 0v776M540 0v776" stroke="#ffffff" stroke-opacity="0.05"/>
+  <text x="36" y="46" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="25" font-weight="bold">Measure AI changes instead of</text>
+  <text x="36" y="78" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="25" font-weight="bold">guessing</text>
+  <rect x="36" y="112" width="528" height="128" rx="12" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="58" y="144" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">STEP 1</text>
+  <text x="58" y="178" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">Menu: AI Test Match</text>
+  <text x="58" y="214" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">both teams CPU-controlled</text>
+  <path d="M84 246v26" stroke="#e0534d" stroke-width="3"/><path d="M76 264l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="280" width="528" height="128" rx="12" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="58" y="312" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">STEP 2</text>
+  <text x="58" y="346" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">2x speed, 3-minute halves</text>
+  <text x="58" y="382" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">stops itself at full time</text>
+  <path d="M84 414v26" stroke="#e0534d" stroke-width="3"/><path d="M76 432l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="448" width="528" height="128" rx="12" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="58" y="480" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">STEP 3</text>
+  <text x="58" y="514" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">Stats report</text>
+  <text x="58" y="550" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">shots, passes, runs used, block length</text>
+  <path d="M84 582v26" stroke="#e0534d" stroke-width="3"/><path d="M76 600l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="616" width="528" height="128" rx="12" fill="#1c2022" stroke="#5fb98a" stroke-opacity="1" stroke-width="2"/>
+  <text x="58" y="648" fill="#5fb98a" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">FIX</text>
+  <text x="58" y="682" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">Compare before and after</text>
+  <text x="58" y="718" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">caught a zero-shot stall</text>
+</svg>

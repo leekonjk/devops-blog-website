@@ -387,8 +387,8 @@ async function handleNewsletterSubscribe(req, res) {
 
 // Bulk post import from the author's laptop (scripts/import-posts.mjs --live).
 // Bearer POSTS_IMPORT_TOKEN only; fails closed when the token isn't configured.
-// It only ever writes drafts and never changes a published post, so a leaked
-// token can't put anything live: publishing stays in the Studio.
+// Posts are drafts unless the request asks to publish (then each file's own
+// `draft` flag decides). It never changes a post that is already published.
 async function handlePostImport(req, res) {
   const limit = checkSlidingRateLimit('post-import', getClientIp(req), 60, 60_000);
   if (!limit.allowed) {
@@ -401,7 +401,9 @@ async function handlePostImport(req, res) {
   }
 
   const payload = await readJsonBodySafe(req);
-  const { post, errors } = buildPostFromMarkdown(payload.fileName, payload.markdown, { publish: false });
+  const { post, errors } = buildPostFromMarkdown(payload.fileName, payload.markdown, {
+    publish: payload.publish === true,
+  });
   if (errors.length) return sendJson(req, res, 400, { error: 'Validation failed', details: errors });
   post.slug = assertValidSlug(post.slug);
 
@@ -419,12 +421,14 @@ async function handlePostImport(req, res) {
 
   const saved = await upsertPost(post);
   invalidatePublicBlogCache();
-  logStructured('info', 'post_imported', { slug: post.slug, status: decision });
+  const indexnow = !post.draft ? await submitIndexNowUrls([`/blog/${post.slug}/`, '/']) : null;
+  logStructured('info', 'post_imported', { slug: post.slug, status: decision, draft: post.draft });
   return sendJson(req, res, decision === 'create' ? 201 : 200, {
     ok: true,
     status: decision === 'create' ? 'created' : 'updated',
     slug: post.slug,
-    draft: true,
+    draft: post.draft,
+    indexnow,
     seoScore: saved?.seoScore ?? runSeoAudit(post).score,
   });
 }

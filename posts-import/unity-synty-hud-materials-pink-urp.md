@@ -4,11 +4,14 @@ description: "Synty Interface HUD materials render pink in URP because their UI 
 pubDate: 2026-12-19
 category: unity
 tags: ["unity", "urp", "synty", "shaders", "ui"]
+heroImage: /images/posts/unity-synty-hud-materials-pink-urp.png
 hasAffiliateLinks: false
-draft: true
+draft: false
 ---
 
 After importing Synty's **Interface Fantasy Warrior HUD** pack into a Unity 6 URP project, ten of its materials rendered bright pink: two HUD materials (`MAT_FantasyWarrior_HUD_Additive`, `MAT_FantasyWarrior_HUD_Multiply`) and eight `MAT_FantasyWarrior_ParticleFX_*` materials. Running **Window → Rendering → Render Pipeline Converter** changed nothing. The render pipeline was fine. The shaders were missing.
+
+![Diagram: Why the Synty HUD materials were pink — 10 materials pink, then Shaders come from UI Extensions, then Install Unity UI Extensions, then One still pink in Project?](/images/posts/unity-synty-hud-materials-pink-urp-flow.svg)
 
 ## Root Cause: The Shader Doesn't Exist in the Project
 

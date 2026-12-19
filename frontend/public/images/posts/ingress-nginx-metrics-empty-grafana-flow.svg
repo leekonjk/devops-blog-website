@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="802" viewBox="0 0 600 802" role="img" aria-label="Two flags before any metrics appeared">
+  <rect width="600" height="802" rx="14" fill="#131617"/>
+  <path d="M0 60h600M0 120h600M0 180h600M0 240h600M0 300h600M0 360h600M0 420h600M0 480h600M0 540h600M0 600h600M0 660h600M0 720h600M0 780h600M60 0v802M120 0v802M180 0v802M240 0v802M300 0v802M360 0v802M420 0v802M480 0v802M540 0v802" stroke="#ffffff" stroke-opacity="0.05"/>
+  <text x="36" y="46" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="25" font-weight="bold">Two flags before any metrics</text>
+  <text x="36" y="78" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="25" font-weight="bold">appeared</text>
+  <rect x="36" y="112" width="528" height="128" rx="12" fill="#1c2022" stroke="#e0534d" stroke-opacity="1" stroke-width="2"/>
+  <text x="58" y="144" fill="#e0534d" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">PROBLEM</text>
+  <text x="58" y="178" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">Grafana panels empty</text>
+  <text x="58" y="214" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">during a load test</text>
+  <path d="M84 246v26" stroke="#e0534d" stroke-width="3"/><path d="M76 264l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="280" width="528" height="128" rx="12" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="58" y="312" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">STEP 2</text>
+  <text x="58" y="346" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">No host in the Ingress</text>
+  <text x="58" y="382" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">undefined-host requests not recorded</text>
+  <path d="M84 414v26" stroke="#e0534d" stroke-width="3"/><path d="M76 432l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="448" width="528" height="154" rx="12" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="58" y="480" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">STEP 3</text>
+  <text x="58" y="514" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">Metrics off entirely</text>
+  <text x="58" y="550" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">v1.12 deploy.yaml lacks</text>
+  <text x="58" y="576" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">--enable-metrics=true</text>
+  <path d="M84 608v26" stroke="#e0534d" stroke-width="3"/><path d="M76 626l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="642" width="528" height="128" rx="12" fill="#1c2022" stroke="#5fb98a" stroke-opacity="1" stroke-width="2"/>
+  <text x="58" y="674" fill="#5fb98a" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">FIX</text>
+  <text x="58" y="708" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">Add both flags</text>
+  <text x="58" y="744" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">idempotently, then verify the series</text>
+</svg>
