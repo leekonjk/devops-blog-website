@@ -12,6 +12,7 @@ services:
       - --web.enable-lifecycle
     volumes:
       - ./prometheus.cluster.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
       - ./targets:/etc/prometheus/targets:ro
       - ./metrics-token:/etc/prometheus/metrics-token:ro
       - ./k8s-token:/etc/prometheus/k8s-token:ro

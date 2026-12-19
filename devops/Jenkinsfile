@@ -195,11 +195,14 @@ pipeline {
           kubectl kustomize devops/k8s/ \
             | sed -E "s#(devops-blog-website-(backend|frontend)):latest#\\1:${IMAGE_TAG}#" \
             | kubectl apply -f -
-          # Make NGINX Ingress record metrics for visitors using the bare IP (idempotent)
-          if ! kubectl -n ingress-nginx get deployment ingress-nginx-controller -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q metrics-per-undefined-host; then
-            kubectl -n ingress-nginx patch deployment ingress-nginx-controller --type=json \
-              -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--metrics-per-undefined-host=true"}]'
-          fi
+          # NGINX Ingress v1.12 ships with request metrics off: switch them on, and also
+          # record visitors who use the bare IP (idempotent)
+          for flag in --enable-metrics=true --metrics-per-undefined-host=true; do
+            if ! kubectl -n ingress-nginx get deployment ingress-nginx-controller -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q -- "${flag%%=*}"; then
+              kubectl -n ingress-nginx patch deployment ingress-nginx-controller --type=json \
+                -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"'"$flag"'"}]'
+            fi
+          done
           kubectl -n devforge rollout status statefulset/blog-database --timeout=300s
           kubectl -n devforge rollout status deployment/blog-backend  --timeout=300s
           kubectl -n devforge rollout status deployment/blog-frontend --timeout=300s
@@ -225,7 +228,7 @@ pipeline {
           fi
           tar -C devops/monitoring --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
               --mode=u+rw,go+r -cf - \
-              prometheus.cluster.yml prometheus.yml logstash.conf grafana-provisioning \
+              prometheus.cluster.yml alert-rules.yml prometheus.yml logstash.conf grafana-provisioning \
             | ssh -i "$SSH_DIR/obs_deploy" \
                 -o BatchMode=yes -o StrictHostKeyChecking=yes \
                 -o UserKnownHostsFile="$SSH_DIR/known_hosts_obs" -o ConnectTimeout=15 \

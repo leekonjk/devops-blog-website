@@ -100,12 +100,16 @@
         kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.12.1/deploy/static/provider/cloud/deploy.yaml
       changed_when: false
 
-    - name: Record Ingress metrics for requests by IP (no hostname in the Ingress rule)
+    # v1.12 ships with request metrics switched off; also record requests made by IP
+    # (the Ingress rule has no hostname).
+    - name: Enable Ingress request metrics, including requests by IP
       ansible.builtin.shell: |
         kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=180s
-        if ! kubectl -n ingress-nginx get deployment ingress-nginx-controller -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q metrics-per-undefined-host; then
-          kubectl -n ingress-nginx patch deployment ingress-nginx-controller --type=json -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--metrics-per-undefined-host=true"}]'
-        fi
+        for flag in --enable-metrics=true --metrics-per-undefined-host=true; do
+          if ! kubectl -n ingress-nginx get deployment ingress-nginx-controller -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q -- "${flag%%=*}"; then
+            kubectl -n ingress-nginx patch deployment ingress-nginx-controller --type=json -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"'"$flag"'"}]'
+          fi
+        done
       changed_when: false
 
     - name: Create devforge namespace
