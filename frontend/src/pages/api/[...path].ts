@@ -50,9 +50,10 @@ const proxyHandler: APIRoute = async ({ params, request, url, clientAddress }) =
   }
 
   const isAuthAttempt = method === 'POST' && PUBLIC_LOGIN_PATHS.has(targetPath);
+  // Bearer-token routes the backend authenticates itself (n8n webhook, laptop post import)
   const isWebhookTrigger =
     method === 'POST' &&
-    targetPath === 'n8n/trigger' &&
+    (targetPath === 'n8n/trigger' || targetPath === 'posts/import') &&
     Boolean(request.headers.get('authorization')?.startsWith('Bearer '));
   const cookieHeader = request.headers.get('cookie');
 

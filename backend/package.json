@@ -7,7 +7,8 @@
     "start": "node --no-warnings src/server.mjs",
     "dev": "node --no-warnings --watch src/server.mjs",
     "test": "node --test \"test/**/*.test.mjs\"",
-    "test:coverage": "cd .. && node --test --experimental-test-coverage --test-coverage-include=\"backend/src/**/*.mjs\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=backend/coverage/lcov.info \"backend/test/**/*.test.mjs\""
+    "test:coverage": "cd .. && node --test --experimental-test-coverage --test-coverage-include=\"backend/src/**/*.mjs\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=backend/coverage/lcov.info \"backend/test/**/*.test.mjs\"",
+    "import:posts": "node --no-warnings scripts/import-posts.mjs"
   },
   "dependencies": {
     "better-auth": "^1.7.30",

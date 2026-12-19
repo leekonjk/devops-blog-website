@@ -25,4 +25,5 @@ stringData:
   BETTER_AUTH_SECRET: "replace_with_32_char_random_secret_1"
   JWT_SECRET: "replace_with_32_char_random_secret_2"
   N8N_WEBHOOK_SECRET: "replace_with_32_char_webhook_secret"
+  POSTS_IMPORT_TOKEN: "replace_with_32_char_post_import_token"
   METRICS_TOKEN: "replace_with_metrics_bearer_token"

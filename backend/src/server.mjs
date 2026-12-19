@@ -53,6 +53,7 @@ import {
   updateInboxStatus,
   updateSettings,
 } from './feeds.mjs';
+import { buildPostFromMarkdown, decideRemoteImport, isImportTokenValid } from './post-import.mjs';
 
 const PORT = Number(process.env.PORT || process.env.BACKEND_PORT || 4322);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -384,6 +385,50 @@ async function handleNewsletterSubscribe(req, res) {
   });
 }
 
+// Bulk post import from the author's laptop (scripts/import-posts.mjs --live).
+// Bearer POSTS_IMPORT_TOKEN only; fails closed when the token isn't configured.
+// It only ever writes drafts and never changes a published post, so a leaked
+// token can't put anything live: publishing stays in the Studio.
+async function handlePostImport(req, res) {
+  const limit = checkSlidingRateLimit('post-import', getClientIp(req), 60, 60_000);
+  if (!limit.allowed) {
+    return sendJson(req, res, 429, { error: 'Too many import requests. Please wait a moment.' }, {
+      'Retry-After': String(limit.retryAfterSec),
+    });
+  }
+  if (!isImportTokenValid(req.headers.authorization, process.env.POSTS_IMPORT_TOKEN)) {
+    return sendJson(req, res, 401, { error: 'Unauthorized post import.' });
+  }
+
+  const payload = await readJsonBodySafe(req);
+  const { post, errors } = buildPostFromMarkdown(payload.fileName, payload.markdown, { publish: false });
+  if (errors.length) return sendJson(req, res, 400, { error: 'Validation failed', details: errors });
+  post.slug = assertValidSlug(post.slug);
+
+  const existing = await getPostBySlug(post.slug);
+  const decision = decideRemoteImport(existing, { overwrite: Boolean(payload.overwrite) });
+  if (decision === 'refuse-published') {
+    return sendJson(req, res, 409, {
+      error: 'A published post already uses this slug. Remote import never changes published posts.',
+      slug: post.slug,
+    });
+  }
+  if (decision === 'skip') {
+    return sendJson(req, res, 200, { ok: true, status: 'skipped', slug: post.slug });
+  }
+
+  const saved = await upsertPost(post);
+  invalidatePublicBlogCache();
+  logStructured('info', 'post_imported', { slug: post.slug, status: decision });
+  return sendJson(req, res, decision === 'create' ? 201 : 200, {
+    ok: true,
+    status: decision === 'create' ? 'created' : 'updated',
+    slug: post.slug,
+    draft: true,
+    seoScore: saved?.seoScore ?? runSeoAudit(post).score,
+  });
+}
+
 async function handleN8nTrigger(req, res) {
   const webhookSecret = String(process.env.N8N_WEBHOOK_SECRET || process.env.STUDIO_API_TOKEN || '').trim();
   const authHeader = String(req.headers.authorization || '');
@@ -702,6 +747,11 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/n8n/trigger') {
       await handleN8nTrigger(req, res);
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/posts/import') {
+      await handlePostImport(req, res);
       return;
     }
 

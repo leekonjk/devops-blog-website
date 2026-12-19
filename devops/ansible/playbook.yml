@@ -134,11 +134,27 @@
             --from-literal=BETTER_AUTH_SECRET="$(openssl rand -hex 32)" \
             --from-literal=JWT_SECRET="$(openssl rand -hex 32)" \
             --from-literal=N8N_WEBHOOK_SECRET="$(openssl rand -hex 24)" \
+            --from-literal=POSTS_IMPORT_TOKEN="$(openssl rand -hex 32)" \
             --from-literal=METRICS_TOKEN="$(openssl rand -hex 24)"
           echo created
         fi
       register: secret_result
       changed_when: "'created' in secret_result.stdout"
+      no_log: true
+
+    - name: Add POSTS_IMPORT_TOKEN to blog-secrets if missing (clusters created before the import route)
+      ansible.builtin.shell: |
+        set -e
+        if [ -z "$(kubectl -n devforge get secret blog-secrets -o jsonpath='{.data.POSTS_IMPORT_TOKEN}')" ]; then
+          kubectl -n devforge patch secret blog-secrets --type=merge \
+            -p "{\"stringData\":{\"POSTS_IMPORT_TOKEN\":\"$(openssl rand -hex 32)\"}}"
+          if kubectl -n devforge get deployment blog-backend >/dev/null 2>&1; then
+            kubectl -n devforge rollout restart deployment/blog-backend
+          fi
+          echo added
+        fi
+      register: import_token_result
+      changed_when: "'added' in import_token_result.stdout"
       no_log: true
 
     - name: Create/update blog-smtp secret (Studio admin email lock + email OTP)

@@ -18,6 +18,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY src ./src
 COPY seed-content ./seed-content
+COPY scripts ./scripts
 
 RUN mkdir -p /app/data && chown -R node:node /app
 USER node
