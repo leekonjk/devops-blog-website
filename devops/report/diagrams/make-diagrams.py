@@ -249,21 +249,21 @@ for i, (t, l) in enumerate(flow):
     s.box(x, 20, 176, 160, t, l, fill=G1 if i in (2, 4) else '#fff', title_size=22, size=20)
     if i:
         s.arrow([(x - 20, 100), (x, 100)])
-s.text(20, 230, 'Commits per day (34 commits, Dec 14–19, 2026)', FT, bold=True, anchor='start')
-days = [('Dec 14', 2), ('Dec 17', 13), ('Dec 18', 17), ('Dec 19', 2)]
+s.text(20, 230, 'Commits per day (37 commits, Dec 14–19, 2026)', FT, bold=True, anchor='start')
+days = [('Dec 14', 2), ('Dec 17', 13), ('Dec 18', 17), ('Dec 19', 5)]
 for i, (d, n) in enumerate(days):
     y = 260 + i * 55
     s.text(20, y + 30, d, 21, anchor='start')
     s.add(f'<rect x="120" y="{y + 8}" width="{n * 26}" height="32" fill="{G2}" stroke="#000" stroke-width="2"/>')
     s.text(130 + n * 26, y + 32, str(n), 21, anchor='start')
 s.text(620, 230, 'Commit types (Conventional Commits)', FT, bold=True, anchor='start')
-types = [('fix', 16), ('feat', 9), ('chore', 2), ('test', 1), ('other*', 6)]
+types = [('fix', 16), ('feat', 9), ('chore', 2), ('test', 1), ('docs', 2), ('other*', 7)]
 for i, (t, n) in enumerate(types):
-    y = 260 + i * 55
+    y = 255 + i * 48
     s.text(620, y + 30, t, 21, anchor='start')
     s.add(f'<rect x="720" y="{y + 8}" width="{n * 26}" height="32" fill="{G2}" stroke="#000" stroke-width="2"/>')
     s.text(730 + n * 26, y + 32, str(n), 21, anchor='start')
-s.text(620, 565, '* 3 initial pushes, 2 PR-branch commits, 1 merge', 20, anchor='start', italic=True)
-s.text(20, 620, 'Every image tag is a commit SHA, so any running pod can be traced back to its exact commit', 21, anchor='start')
-s.text(20, 655, 'and rolled back to a previous one.', 21, anchor='start')
+s.text(620, 580, '* 3 initial pushes, 2 Copilot commits, 2 merges', 20, anchor='start', italic=True)
+s.text(20, 630, 'Every image tag is a commit SHA, so any running pod can be traced back to its exact commit', 21, anchor='start')
+s.text(20, 662, 'and rolled back to a previous one.', 21, anchor='start')
 s.save('fig03c-git-traceability')
