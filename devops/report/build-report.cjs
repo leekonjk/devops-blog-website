@@ -161,7 +161,7 @@ add(H1('3. The Application: DevForge Notes'),
 // 4 Architecture
 add(H1('4. System Architecture'),
   P('The system runs on four EC2 instances inside one AWS VPC (`10.20.0.0/16`, region us-east-1). The developer\'s laptop (Windows + WSL Ubuntu) is only the control node: it runs Terraform and Ansible, and pushes code to GitHub.'),
-  P('All architecture figures in this report are drawn in a publication style (monochrome, Arial, uniform line weights, numbered flows), so they stay readable when printed in black and white.'),
+  P('Figures 2 and 3 follow the AWS architecture-diagram conventions: nested groups for the AWS Cloud, the Region, the VPC, the Availability Zone, the public subnet and each security group, with one EC2 icon per server.'),
   ...fig('fig02-architecture.png', 'System architecture. Numbered arrows: (1) git push; (2) Jenkins polls GitHub and clones the commit; (3) images pushed to GHCR; (4) kubectl apply through the K3s API; (5) public HTTP to the NGINX Ingress; (6) logs to Logstash and metrics to Prometheus; (7) monitoring config shipped over a restricted SSH key; (8) Terraform and Ansible from the admin workstation.'),
   ...table(['Server', 'Role', 'Main services', 'Ports'], [
     ['EC2 #1 — CI & Security', 'Build, scan, test, push, deploy', 'Jenkins, SonarQube, Docker, Trivy, Selenium Chrome', '22, 8080, 9000'],

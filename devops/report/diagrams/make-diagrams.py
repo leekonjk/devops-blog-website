@@ -68,70 +68,8 @@ class Svg:
 
 G1, G2 = '#f2f2f2', '#d9d9d9'
 
-# ---------------------------------------------------------------- 1. system architecture
-s = Svg(1075)
-s.box(20, 20, 330, 150, 'Admin workstation', ['WSL Ubuntu 24.04', 'Git · Terraform · Ansible', 'AWS CLI · hey'])
-s.box(435, 20, 330, 150, 'GitHub', ['repository (branch main)', 'GHCR: 3 container images'])
-s.box(850, 20, 330, 150, 'Internet visitors', ['web browsers'])
-s.box(20, 230, 1160, 615, fill=G1, dash=True)
-s.text(40, 262, 'AWS us-east-1 · VPC 10.20.0.0/16', FS, bold=True, anchor='start')
-s.text(1125, 262, 'public subnet 10.20.1.0/24', FS, bold=True, anchor='end')
-s.box(50, 290, 520, 220, 'EC2 #1  CI & Security (m7i-flex.large)',
-      ['Jenkins 2.580 (11-stage pipeline)', 'SonarQube 26.12 · Trivy 0.77', 'Selenium Grid (Chrome 131)', 'Docker 29 · ports 8080, 9000'], title_size=23)
-s.box(630, 290, 480, 220, 'EC2 #4  Observability (t3.small)',
-      ['Prometheus 3.2 · Grafana 11.5', 'Logstash 8.17 (:5044, VPC only)', 'ports 3000, 9090'], title_size=23)
-s.box(50, 560, 1080, 265, fill=G2, dash=True)
-s.text(70, 592, 'K3s v1.37 cluster (namespace devforge)', FS, bold=True, anchor='start')
-s.box(75, 610, 505, 195, 'EC2 #3  K3s worker (t3.small)',
-      ['K3s agent', 'frontend pods · PostgreSQL 16', '(StatefulSet + 5 GiB volume)', 'Filebeat'], title_size=23)
-s.box(605, 610, 505, 195, 'EC2 #2  K3s master (t3.small)',
-      ['K3s server · NGINX Ingress (:80)', 'frontend pods (HPA 2–16)', 'backend pod · Filebeat'], title_size=23)
-s.arrow([(350, 95), (435, 95)]); s.num(392, 66, 1)
-s.arrow([(475, 170), (475, 290)]); s.num(447, 200, 2)
-s.arrow([(545, 290), (545, 170)]); s.num(573, 200, 3)
-s.arrow([(480, 510), (480, 540), (760, 540), (760, 610)]); s.num(620, 540, 4)
-s.arrow([(1015, 170), (1015, 200), (1155, 200), (1155, 707), (1110, 707)]); s.num(1155, 400, 5)
-s.arrow([(950, 610), (950, 510)], both=True); s.num(978, 560, 6)
-s.arrow([(570, 400), (630, 400)]); s.num(600, 372, 7)
-s.arrow([(185, 170), (185, 230)]); s.num(213, 200, 8)
-legend = ['1  git push', '2  Jenkins polls GitHub every 2 min and clones the commit',
-          '3  push SHA-tagged images to GHCR', '4  kubectl apply via K3s API :6443 (rolling update)',
-          '5  HTTP :80 to the NGINX Ingress (only public port)', '6  logs to Logstash :5044; Prometheus scrapes metrics',
-          '7  ship monitoring config over a restricted SSH key', '8  terraform apply (AWS API), ansible-playbook (SSH)']
-for i, t in enumerate(legend):
-    s.text(40 + (i % 2) * 580, 890 + (i // 2) * 44, t, 21, anchor='start')
-s.save('fig02-architecture')
-
-# ---------------------------------------------------------------- 2. AWS network & security groups
-s = Svg(830)
-s.box(450, 15, 300, 70, 'Internet', [])
-s.box(20, 120, 1160, 690, fill=G1, dash=True)
-s.text(40, 152, 'VPC 10.20.0.0/16 (us-east-1)', FS, bold=True, anchor='start')
-s.box(450, 130, 300, 70, 'Internet gateway', [], fill='#fff')
-s.arrow([(600, 85), (600, 130)], both=True)
-s.text(770, 172, 'route table: 0.0.0.0/0 → IGW', 21, anchor='start')
-s.box(40, 225, 1120, 565, fill=G2, dash=True)
-s.text(60, 257, 'Public subnet 10.20.1.0/24 (us-east-1a)', FS, bold=True, anchor='start')
-s.arrow([(600, 200), (600, 225)])
-cols = [
-    ('sg ci_security', 'EC2 #1 CI & Security',
-     ['22 SSH ← admin IP', '8080 Jenkins ← admin IP', '9000 SonarQube ← admin IP', '9100 node-exp. ← VPC']),
-    ('sg k8s_nodes', 'EC2 #2 master, #3 worker',
-     ['80, 443 ← 0.0.0.0/0', '22 SSH ← admin IP', '6443 K3s API ← admin, VPC', 'all ports ← VPC']),
-    ('sg observability', 'EC2 #4 Observability',
-     ['22 SSH ← admin IP, VPC', '3000 Grafana ← admin IP', '9090 Prometheus ← admin', '5000–5044 Logstash ← VPC']),
-]
-for i, (sg, inst, rules) in enumerate(cols):
-    x = 60 + i * 370
-    s.box(x, 280, 350, 410, fill='#fff', dash=False)
-    s.text(x + 175, 315, sg, FT, bold=True)
-    s.box(x + 20, 335, 310, 70, None, [inst], fill=G1, size=21)
-    s.text(x + 20, 440, 'Inbound rules', 21, bold=True, anchor='start')
-    for j, r in enumerate(rules):
-        s.text(x + 20, 478 + j * 44, r, 21, anchor='start')
-s.text(60, 730, 'Outbound: all traffic allowed. "admin IP" = local.admin_cidrs: the fixed list in terraform.tfvars', 21, anchor='start')
-s.text(60, 765, 'plus the current IP written by devops/scripts/allow-my-ip.sh (admin-ip.auto.tfvars, not in Git).', 21, anchor='start')
-s.save('fig04a-aws-network')
+# Figures 2 (system architecture) and 3 (AWS network) are drawn in the AWS
+# architecture-diagram style by make-aws-diagrams.py.
 
 # ---------------------------------------------------------------- 3. IaC workflow
 s = Svg(700)
