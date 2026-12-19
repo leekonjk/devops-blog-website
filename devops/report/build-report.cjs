@@ -145,7 +145,7 @@ add(H1('2. Introduction and Objectives'),
   N('Monitor infrastructure, cluster and application metrics, and centralise logs.'),
   N('Show, under real load, that the system scales horizontally.'),
   H2('2.3 Scope'),
-  P('The project covers the 10 DevOps tool categories listed in Section 5. The application itself (the blog) was already working. This report covers how it is built, delivered and operated, not its features.'));
+  P('The project covers the 10 DevOps tool categories listed in Section 5.3. The application itself (the blog) was already working. This report covers how it is built, delivered and operated, not its features.'));
 
 // 3 Application
 add(H1('3. The Application: DevForge Notes'),
@@ -161,7 +161,7 @@ add(H1('3. The Application: DevForge Notes'),
 // 4 Architecture
 add(H1('4. System Architecture'),
   P('The system runs on four EC2 instances inside one AWS VPC (`10.20.0.0/16`, region us-east-1). The developer\'s laptop (Windows + WSL Ubuntu) is only the control node: it runs Terraform and Ansible, and pushes code to GitHub.'),
-  P('Figures 2 and 3 follow the AWS architecture-diagram conventions: nested groups for the AWS Cloud, the Region, the VPC, the Availability Zone, the public subnet and each security group, with one EC2 icon per server.'),
+  P(`Figures ${F('fig02-')} and ${F('fig04a-')} follow the AWS architecture-diagram conventions: nested groups for the AWS Cloud, the Region, the VPC, the Availability Zone, the public subnet and each security group, with one EC2 icon per server.`),
   ...fig('fig02-architecture.png', 'System architecture. Numbered arrows: (1) git push; (2) Jenkins polls GitHub and clones the commit; (3) images pushed to GHCR; (4) kubectl apply through the K3s API; (5) public HTTP to the NGINX Ingress; (6) logs to Logstash and metrics to Prometheus; (7) monitoring config shipped over a restricted SSH key; (8) Terraform and Ansible from the admin workstation.'),
   ...table(['Server', 'Role', 'Main services', 'Ports'], [
     ['EC2 #1 — CI & Security', 'Build, scan, test, push, deploy', 'Jenkins, SonarQube, Docker, Trivy, Selenium Chrome', '22, 8080, 9000'],
@@ -183,7 +183,25 @@ add(H1('4. System Architecture'),
   ...fig('fig04a-aws-network.png', 'AWS network design: one VPC and public subnet, an internet gateway, and one security group per server role with its inbound rules. Only ports 80/443 on the Kubernetes nodes are open to the whole internet.'));
 
 // 5 Tools
-add(H1('5. DevOps Tools Used (10 Categories)'),
+add(H1('5. DevOps Lifecycle and Tools'),
+  P('This section maps the project onto the eight DevOps steps used in the course [28]: Plan, Code, Build, Test, Release, Deploy, Operate and Monitor. For each step it lists what was done and which tool did it; Section 6 gives the details.'),
+  H2('5.1 The eight DevOps steps in this project'),
+  P(`Figure ${F('fig05a-')} places the project\'s tools on the lifecycle. The left loop (Dev) turns an idea into a tested build; the right loop (Ops) releases it, runs it and watches it. What monitoring shows feeds the next plan, which closes the loop.`),
+  ...fig('fig05a-devops-lifecycle.png', 'The DevOps lifecycle with the tool used in each phase of this project.'),
+  ...table(['Step', 'What was done', 'Tools', 'Evidence'], [
+    ['Plan', 'Objectives fixed at the start (Section 2.2). Each change is planned as a feature branch whose pull request states its goal and how it was checked; four pull requests so far. One developer, so no separate issue tracker was used.', 'Git branches, GitHub pull requests', `Sec 2.2, Fig ${F('fig03e-')}`],
+    ['Code', 'Application code, Dockerfiles, Kubernetes manifests, Terraform, Ansible and the pipeline all live in one Git repository. Conventional Commit messages; merge commits keep branch history.', 'Git, GitHub, VS Code', `Sec 6.1, ${FR('fig03i-', 'fig03j-')}`],
+    ['Build', 'Jenkins polls GitHub every 2 minutes. It installs dependencies, builds the Astro frontend and builds three Docker images tagged with the commit SHA.', 'Jenkins, npm, Docker', `Secs 6.4–6.5, Figs ${F('fig08-')}, ${F('fig09a-')}`],
+    ['Test', '110 unit and integration tests with coverage, the SonarQube quality gate, Trivy dependency and image scans, VirusTotal hash checks and a Selenium end-to-end test on a temporary copy of all three tiers. Any failure stops the pipeline.', 'node:test, SonarQube, Trivy, VirusTotal, Selenium', `Secs 6.6–6.8, Figs ${F('fig12-')}, ${F('fig15-')}`],
+    ['Release', 'Merging a pull request into main approves the change. Only images that pass every gate are pushed to GHCR, each tagged with its commit SHA, so every release can be traced to its commit.', 'GitHub pull requests, GHCR', `Sec 6.9, ${FR('fig16-', 'fig16b-')}`],
+    ['Deploy', 'Jenkins applies the Kubernetes manifests with the new image tag; Kubernetes replaces pods one by one (rolling update), so the site stays up, and Jenkins waits until the rollout finishes. A rollback drill restored the previous release in 23.8 s with no failed request.', 'Kubernetes (K3s), kubectl, Kustomize', `Sec 6.10, Figs ${F('fig29b-')}, ${F('fig29-')}`],
+    ['Operate', 'Terraform creates the VPC and four EC2 servers; Ansible configures all of them. K3s keeps the pods running on two nodes, the HPA scales the frontend from 2 to 16 pods, and a NetworkPolicy isolates the database.', 'Terraform, Ansible, K3s, HPA', `Secs 6.2, 6.3, 6.13, Figs ${F('fig04-')}, ${F('fig07-')}, ${F('fig30-')}`],
+    ['Monitor', 'Prometheus scrapes 10 targets and evaluates alert rules; Grafana dashboards are kept as code; Filebeat ships every pod log to Logstash.', 'Prometheus, Grafana, Filebeat, Logstash', `Secs 6.11–6.12, ${FR('fig18-', 'fig24-')}`],
+  ], [1000, 4726, 1800, 1500]),
+  P(`**The loop in practice.** The first load test (Section 6.13) showed in Grafana that the autoscaler stopped at its limit of 6 pods while CPU was still 161% of the target (Figure ${F('fig27-')}). That observation (Monitor) became the next plan: raise the limit to 16 pods and scale up faster. The change was coded, built, tested and deployed by the same pipeline, and the second test held CPU under the target with 16 pods (Figure ${F('fig30-')}).`),
+  H2('5.2 How a change reaches production'),
+  P('Every change merged into main goes to production automatically (continuous deployment). The human decision is the pull request merge. From then on, the 11-stage pipeline builds, tests, scans, pushes and deploys on its own, and only a failed stage can stop the change. For example, merging pull request #3 started Jenkins build #27 automatically at 14:24 UTC on 19 December 2026, and the whole pipeline, including the deployment to production, finished 148 seconds later. The push and deploy stages run only for main, so other branches get continuous integration only.'),
+  H2('5.3 Tools used (ten categories)'),
   P('The project uses ten DevOps tool categories. The versions below were read from the running systems in December 2026 (for example `terraform version`, `k3s --version`, `trivy --version` and the running container images), not copied from documentation.'),
   ...table(['#', 'Category', 'Tool (version)', 'Runs on', 'Where in the repository'], [
     ['1', 'Version control', 'Git 2.43, GitHub (private repo)', 'Workstation, GitHub', 'Whole repository'],
@@ -197,7 +215,7 @@ add(H1('5. DevOps Tools Used (10 Categories)'),
     ['9', 'Logging', 'Filebeat 8.17.3 (DaemonSet) → Logstash 8.17.3', 'EC2 #2, #3 → EC2 #4', 'devops/monitoring/logstash.conf, ansible/files/filebeat-daemonset.yaml.j2'],
     ['10', 'Security (DevSecOps)', 'SonarQube Community Build 26.12 + SonarScanner CLI 8.5, Trivy 0.77, VirusTotal API', 'EC2 #1', 'sonar-project.properties, Jenkinsfile, scripts/virustotal-scan.mjs'],
   ], [400, 1500, 2900, 1500, 2726]),
-  H2('5.1 Supporting tools'),
+  H2('5.4 Supporting tools'),
   ...table(['Tool', 'Used for'], [
     ['Amazon Web Services (us-east-1)', 'The cloud platform: 4 EC2 instances, a VPC with public subnet, internet gateway and route table, 3 security groups and encrypted gp3 EBS disks, all created by Terraform'],
     ['WSL 2 (Ubuntu 24.04) on Windows 11', 'The admin workstation: Terraform, Ansible, kubectl and SSH run from Linux, with the repository at ~/blog'],
@@ -229,7 +247,7 @@ add(H1('6. Implementation — Step by Step'),
     ['tests/e2e/, docker-compose*.yml', 'Selenium end-to-end test and the local / test stacks'],
   ], [3300, 5726]),
   H3('Commit history and conventions'),
-  P('When the commit chart below was made (19 December 2026), `main` had **37 commits**, including two merge commits (about 35,000 lines added). The later report pull requests #3 and #4 added a few more, which is why Figure 11 counts 40. Commits follow the **Conventional Commits** format `type(scope): summary`, so the history reads as a changelog and each commit says which part of the system it changed (scopes used: k8s, jenkins, terraform, ansible, monitoring, security, sonarqube, backend, frontend, docker, auth, ingress, ci, devops).'),
+  P('When the commit chart below was made (19 December 2026), `main` had **37 commits**, including two merge commits (about 35,000 lines added). The later report pull requests #3 and #4 added a few more, which is why Figure ' + F('fig03j-') + ' counts 40. Commits follow the **Conventional Commits** format `type(scope): summary`, so the history reads as a changelog and each commit says which part of the system it changed (scopes used: k8s, jenkins, terraform, ansible, monitoring, security, sonarqube, backend, frontend, docker, auth, ingress, ci, devops).'),
   ...table(['Type', 'Commits', 'Meaning', 'Example from this project'], [
     ['fix', '16', 'A bug or security fix', '`fix(security): close SSRF/rate-limit bypasses, add unit tests and coverage`'],
     ['feat', '9', 'A new capability', '`feat(k8s): HPA scales 2-16 pods with fast scale-up to hold CPU near 50-60%`'],
@@ -279,6 +297,7 @@ add(H1('6. Implementation — Step by Step'),
   ], [900, 1500, 3000, 1800, 1826]),
   H3('Everyday commands'),
   ...code(['git status && git diff                          # review the change', 'git add <files> && git commit -m "fix(k8s): ..."', 'git push origin main                            # Jenkins picks it up within 2 minutes', 'git log --oneline --graph --decorate            # history', 'git show <sha>                                  # what a release contained', 'git revert <sha> && git push                    # roll back through the same pipeline']),
+  ...fig('fig03k-git-commands.png', 'Git on the workstation: the GitHub remote, the local and remote branches (one per pull request), the latest commits with the branch and main markers, and the files changed by commit d4ca1b2.'),
   ...fig('fig03-github-repo.png', 'A commit on main in the GitHub repository (Conventional Commit message, author, changed files).', 'GitHub repo main page AND the Commits page showing recent commits (e.g. "feat(k8s): HPA scales 2-16 pods…").'),
   ...fig('fig03b-github-commit-diff.png', 'The same commit\x27s diff: the new "Deploy Monitoring Config" stage added to the Jenkinsfile, so pipeline changes are versioned like application code.'));
 
@@ -372,7 +391,9 @@ add(H2('6.4 Containerization (Docker)'),
   ], [2800, 3200, 3026]),
   ...code(['docker compose up -d --build     # local 3-tier stack', 'docker compose ps', 'docker images | grep devops-blog-website       # SHA-tagged images on the CI server']),
   P('Images are tagged with the 7-character Git commit SHA (plus `latest`), so every deployment can be traced to the exact commit that produced it, and rolled back to it.'),
-  ...fig('fig08-docker-build.png', 'Images built by the pipeline on the CI server (EC2 #1): one image per tier, each tagged with the Git commit (e9fc913, 8ff4105, c2aed47) and latest.', 'Jenkins → latest build → "Build Docker Images" stage log (3 images built), OR `docker images | grep devops-blog-website` on the CI server.'));
+  ...fig('fig08-docker-build.png', 'Images built by the pipeline on the CI server (EC2 #1): one image per tier, each tagged with the Git commit (e9fc913, 8ff4105, c2aed47) and latest.', 'Jenkins → latest build → "Build Docker Images" stage log (3 images built), OR `docker images | grep devops-blog-website` on the CI server.'),
+  P('The containers can be checked from the command line on each server. On the CI server, Jenkins, SonarQube and node-exporter run as containers, and the three images of the current release carry the commit tag `913da2c`; on the observability server, Docker Compose runs Prometheus, Grafana, Logstash and node-exporter:'),
+  ...fig('fig08b-docker-commands.png', 'Docker on the servers: Docker 29.10.2; the CI containers up with their published ports; the three release images tagged 913da2c; live CPU and memory per container; and the four monitoring containers started by Docker Compose.'));
 
 add(H2('6.5 CI/CD pipeline (Jenkins)'),
   P('Jenkins runs on EC2 #1 and uses the declarative pipeline in `devops/Jenkinsfile`, loaded with "Pipeline script from SCM". Jenkins is firewalled to the admin\'s IP, so GitHub webhooks cannot reach it. Instead it **polls GitHub every two minutes** (`pollSCM(\'H/2 * * * *\')`). `disableConcurrentBuilds()` stops two deployments from racing each other. Credentials (the SonarQube token and the GHCR username/PAT; a VirusTotal API key is optional) are stored in the Jenkins credential store and injected only into the steps that need them.'),
@@ -394,6 +415,15 @@ add(H2('6.5 CI/CD pipeline (Jenkins)'),
   ...fig('fig10-jenkins-latest-build.png', 'Jenkins build #17, "Started by an SCM change": a git push triggered it automatically. All 11 pipeline stages green in 2 min 10 s, including "Deploy Monitoring Config"; the first and last columns ("Checkout SCM", "Post Actions") are steps Jenkins adds itself.', 'Jenkins → latest build (e.g. #15) stage view with ALL stages green incl. "Deploy Monitoring Config", and the header reading "Started by an SCM change". Also capture the Build History list.'),
   ...fig('fig11-jenkins-credentials.png', 'Jenkins credential store: the SonarQube token and the GitHub registry login (registry-creds). Secret values are never displayed.', 'Manage Jenkins → Credentials: shows IDs sonar-token, registry-creds, virustotal-api-key (values are masked, safe to show).', 400),
   P('**GitHub Actions** (`.github/workflows/ci-cd.yml`) is kept as a manually triggered backup pipeline. It runs the same verify, Trivy and image-build steps on GitHub-hosted runners, in case the Jenkins server is down.'));
+
+add(H3('Environments'),
+  P('The project has three environments. Each is built from the same Dockerfiles and the same commit, so a change behaves the same way in each one:'),
+  ...table(['Environment', 'Where', 'How it starts', 'Purpose'], [
+    ['Development', 'Developer laptop', '`docker compose up` with `docker-compose.yml`', 'Write and try changes locally'],
+    ['Test (temporary)', 'EC2 #1, inside the pipeline', 'Stage 8 starts the full 3-tier stack with `docker-compose.test.yml` and Selenium, then removes it with `down -v`', 'Browser and HTTP checks before anything is pushed'],
+    ['Production', 'K3s cluster (EC2 #2, #3)', 'Stage 10: `kubectl apply` with the image tagged by the commit SHA', 'Serves visitors'],
+  ], [1700, 2000, 3326, 2000]),
+  P('There is no long-lived staging server. The temporary test stack plays that role: it is a fresh copy of all three tiers for every build, which costs nothing when idle and never drifts from production. The images that pass the gates are pushed once and promoted unchanged to production.'));
 
 add(H2('6.6 Security — DevSecOps'),
   P('Security is enforced at four points in the pipeline, not after release:'),
@@ -464,7 +494,7 @@ add(H2('6.7 SonarQube Findings and Remediation'),
   ...fig('fig12-sonarqube-after.png', 'SonarQube Community Build 26.12 projects page after the latest pipeline analysis: Quality Gate Passed, 0 security, reliability and maintainability issues (all rated A), hotspots rated A, 60.3% coverage and 0.7% duplication over 4.7k lines of JavaScript and TypeScript.', 'SonarQube → project DevForge 3-Tier Blog → Summary → Overall Code tab (http://184.195.116.92:9000/summary/overall?id=devforge-3tier-blog), full browser width: Passed, A ratings, 0 issues, 60.3% coverage.'));
 
 add(H2('6.8 Testing (unit, integration, end-to-end and load)'),
-  P('Testing is layered as a **test pyramid**: many fast tests at the bottom that run in seconds, a few slower tests on the full stack, and a load test on the live cluster. The lower layers run on every build and any failure stops the pipeline before an image is pushed.'),
+  P('Three layers of tests were used: 110 unit and integration tests that run in seconds, a Selenium end-to-end test on a temporary full stack, and a load test on the live cluster. The first two run on every build, and any failure stops the pipeline before an image is pushed.'),
   ...table(['Layer', 'Tool', 'Tests', 'What it proves', 'When it runs'], [
     ['Unit', 'node:test', '46 (security.test.mjs)', 'SSRF guard, client IP and rate limiting, JWT tokens, CSRF, hardened cookies, request hygiene (prototype pollution, body size, same-origin) and security headers', 'Every build (stage 2)'],
     ['Unit', 'node:test', '35 (content + text-scan)', 'Markdown, SEO audit, RSS/Atom feeds, OTP codes, cache, text scanning', 'Every build (stage 2)'],
@@ -496,7 +526,7 @@ add(H2('6.9 Container registry (GHCR)'),
   ...fig('fig16b-ghcr-image-tags.png', 'Frontend image versions: each tag (0985778, d3b09e2, 927fd2b) is the commit SHA that produced it, plus latest, so every deployment can be traced to its commit and rolled back.'));
 
 add(H2('6.10 Orchestration (Kubernetes / K3s)'),
-  P('K3s, a lightweight certified Kubernetes distribution, runs on two nodes: the master (control plane + workloads) and one worker. The manifests in `devops/k8s/` are applied with Kustomize:'),
+  P('K3s runs on two nodes: the master (control plane + workloads) and one worker. The manifests in `devops/k8s/` are applied with Kustomize:'),
   ...table(['Manifest', 'Object(s)', 'Purpose'], [
     ['00-namespace.yaml', 'Namespace devforge', 'Isolates all app resources'],
     ['01-config.example.yaml', 'ConfigMap + Secret (placeholders)', 'Documents every setting; the real values are generated by Ansible'],
@@ -535,10 +565,21 @@ add(H2('6.10 Orchestration (Kubernetes / K3s)'),
   H3('The running cluster'),
   ...fig('fig17-kubectl-cluster-overview.png', 'Both nodes Ready; database, backend and two frontend pods spread across master and worker; Services, Ingress and HPA in namespace devforge.'),
   P('These commands run on the K3s master over SSH (kubectl is part of K3s there; the laptop has no kubectl):'),
-  ...code(['ssh -i ~/.ssh/devops-key.pem ubuntu@<master-ip>                # from the laptop (WSL)', 'sudo kubectl get nodes -o wide', 'sudo kubectl get pods,svc,ingress,hpa -n devforge -o wide', 'sudo kubectl rollout status deployment/blog-frontend -n devforge', 'sudo kubectl rollout undo deployment/blog-frontend -n devforge   # rollback to the previous ReplicaSet', '# Jenkins runs: kubectl kustomize devops/k8s | kubectl apply -f -  (with the SHA tag)']));
+  ...code(['ssh -i ~/.ssh/devops-key.pem ubuntu@<master-ip>                # from the laptop (WSL)', 'sudo kubectl get nodes -o wide', 'sudo kubectl get pods,svc,ingress,hpa -n devforge -o wide', 'sudo kubectl rollout status deployment/blog-frontend -n devforge', 'sudo kubectl rollout undo deployment/blog-frontend -n devforge   # rollback to the previous ReplicaSet', '# Jenkins runs: kubectl kustomize devops/k8s | kubectl apply -f -  (with the SHA tag)']),
+  ...fig('fig17f-kubectl-commands.png', 'kubectl on the K3s master: both nodes Ready on K3s v1.37.4; the backend, frontend and database all ready; the HPA at 2 pods (1% CPU against a 50% target); the Ingress serving port 80; every pod Running with 0 restarts.'));
+
+add(H3('Rollback drill'),
+  P('Rollback was tested on the live cluster on 19 December 2026 with `kubectl rollout undo`, which reuses the previous ReplicaSet, so nothing is rebuilt. The frontend was rolled back from image `913da2c` (revision 27) to the previous release `9239354`, then rolled forward again, while a probe on the master requested the site every half second:'),
+  ...table(['Step', 'Result'], [
+    ['Roll back to the previous release', 'Finished in 23.8 s; site returned HTTP 200'],
+    ['Roll forward to the current release', 'Finished in 23.8 s; site returned HTTP 200'],
+    ['Availability during both rollouts', '97 requests, 97 × HTTP 200, 0 failed'],
+  ], [3500, 5526]),
+  ...fig('fig29b-rollback-drill.png', 'Rollback drill on the K3s master: kubectl rollout undo to the previous release and back to the current one, each in 23.8 s, with no failed request.'),
+  P('kubectl warns that a rollback does not update the last-applied-configuration annotation. That is harmless here, because the next pipeline run applies the full manifests again. It also shows the intended use: `rollout undo` is the fast emergency step, and the lasting fix is a `git revert` that goes through the pipeline like any other change.'));
 
 add(H2('6.11 Monitoring (Prometheus & Grafana)'),
-  P('EC2 #4 runs Prometheus and Grafana with Docker Compose. Prometheus scrapes seven jobs:'),
+  P('EC2 #4 runs Prometheus and Grafana with Docker Compose. Prometheus scrapes six jobs, 10 targets in total (cAdvisor on both nodes and node-exporter on all four servers):'),
   ...table(['Job', 'Endpoint', 'Gives us'], [
     ['blog-backend', 'NodePort 30432 /metrics (bearer token)', 'HTTP requests by status, DB up/latency, post & subscriber counts, memory'],
     ['ingress-nginx', 'NodePort 30254', 'Requests/sec, status codes, latency percentiles at the load balancer'],
@@ -559,6 +600,20 @@ add(H2('6.11 Monitoring (Prometheus & Grafana)'),
   ...fig('fig21-grafana-3tier-overview.png', 'The earlier "DevForge 3-Tier Blog Overview" dashboard: DB up, published vs. draft articles, DB ping latency, backend memory.'),
   ...fig('fig22-grafana-traffic-under-load.png', 'Full-Stack dashboard during a 3-minute hey load test (50 concurrent clients) on 19 December 2026: frontend CPU rose from about 1% to a peak of 51.3% of requested CPU, just above the 50% HPA target, and the HPA scaled the frontend from 2 to 4 replicas within two minutes.'),
   ...fig('fig22b-grafana-servers-under-load.png', 'The same test on the server panels: network traffic into the k8s master rose to 1.18 MB/s, the 1-minute load average peaked at 0.53 on the worker and 0.41 on the master, and every disk stayed below 55%.'));
+
+add(H3('Alerting rules'),
+  P('Prometheus also evaluates **alerting rules** every 15 seconds, kept as code in `devops/monitoring/alert-rules.yml` and shipped by the same pipeline stage as the rest of the monitoring config (the sync script checks them with `promtool` before they go live):'),
+  ...table(['Alert', 'Fires when', 'Severity'], [
+    ['TargetDown', 'Any scrape target has been unreachable for 2 minutes', 'critical'],
+    ['IngressHigh5xxRate', 'More than 1% of requests through the Ingress return 5xx, for 5 minutes', 'critical'],
+    ['DeploymentReplicasUnavailable', 'A devforge Deployment has fewer available replicas than desired for 10 minutes', 'warning'],
+    ['PodRestartingOften', 'A devforge pod restarted more than 3 times in 15 minutes', 'warning'],
+    ['HpaAtMaxReplicas', 'The frontend autoscaler has been at its 16-pod maximum for 15 minutes', 'warning'],
+    ['HostHighCpu / HostLowMemory / HostDiskAlmostFull', 'A server above 85% CPU for 10 min, below 10% free memory for 5 min, or a disk over 85% full', 'warning'],
+    ['Watchdog', 'Always; it proves that rule evaluation is working', 'none'],
+  ], [2900, 4626, 1500]),
+  ...fig('fig19c-prometheus-alerts.png', 'Prometheus Alerts page: the alert rules loaded, with only the Watchdog alert firing (by design) and every other alert inactive.', 'Prometheus → Alerts: the three rule groups loaded; Watchdog firing, the others inactive.'),
+  P('This stack has no Alertmanager, so alerts are shown on the Prometheus Alerts page and in Grafana (the `ALERTS` series), but not sent by e-mail or chat. Adding Alertmanager with an e-mail or Slack receiver is listed under future work.'));
 
 add(H2('6.12 Logging (Filebeat → Logstash)'),
   P('Each backend request produces one structured JSON log line. A **Filebeat DaemonSet** (namespace `logging`) runs on every Kubernetes node, reads the container logs and ships them to **Logstash** on EC2 #4 (port 5044, VPC only). The Logstash pipeline (`devops/monitoring/logstash.conf`) parses the JSON, adds fields, and writes the events to a file and to stdout. Logs therefore survive pod restarts and can be searched in one place.'),
@@ -637,12 +692,36 @@ add(H1('7. Results and Discussion'),
     ['Security verified in production', 'Hidden admin API (404) and hardened HTTP headers (CSP, X-Frame-Options, nosniff…)', `Fig ${F('fig33-')}`],
     ['Tested before release', 'Selenium E2E on an ephemeral 3-tier stack', `Fig ${F('fig15-')}`],
     ['Highly available deployment', 'Pods spread over 2 nodes; rolling update with no downtime', `Figs ${F('fig17-')}, ${F('fig29-')}`],
-    ['Observability', '7 Prometheus jobs all UP; Grafana dashboards provisioned as code', FR('fig18-', 'fig22-')],
+    ['Observability', '6 Prometheus jobs (10 targets) all UP; alert rules evaluated; Grafana dashboards provisioned as code', FR('fig18-', 'fig22-')],
     ['Centralised logs', 'Filebeat on every node → Logstash', FR('fig23-', 'fig24-')],
+    ['Fast and safe delivery', 'DORA metrics: 9 deployments in 22 h, median lead time 4.1 min, 0% change failure, 23.8 s rollback', 'Section 7.1'],
     ['Elastic scaling', '2 → 6 pods (v1), 2 → 16 pods with CPU back under target (v2)', FR('fig25-', 'fig32-')],
   ], [2700, 4426, 1900]),
-  P('**Key observation.** Autoscaling only helps when its limits match the capacity available. The first configuration scaled correctly but stopped at 6 pods while CPU was still 161% of the target. The metrics in Grafana showed this, so the fix was based on data: a higher ceiling, a lower target and faster scale-up. This measure → analyse → tune → re-measure loop is the core of the DevOps feedback cycle.'),
+  P('**Key observation.** The first configuration scaled correctly but stopped at 6 pods while CPU was still 161% of the target. The metrics in Grafana showed this, so the fix was based on data: a higher ceiling, a lower target and faster scale-up.'),
   P('**Throughput note.** The load test client ran on a home internet connection to a single public IP, so the measured latency includes WAN round-trip time and the client\'s own bandwidth. The 0.23 s fastest response is mostly network round-trip time. The server-side cost is visible in Grafana (Ingress latency and pod CPU).'));
+
+add(H2('7.1 Delivery performance (DORA metrics)'),
+  P('The four DORA metrics [29] were calculated from the last ten builds Jenkins keeps (#18 to #27), joined with the commit times in Git:'),
+  ...table(['Build', 'Started (UTC)', 'Commit', 'Trigger', 'Duration', 'Result', 'Lead time*'], [
+    ['#18', '18 Dec 16:14', '0985778', 'manual', '3.1 min', 'Failed at SonarQube; nothing deployed', '–'],
+    ['#19', '18 Dec 16:28', 'e9fc913', 'git push', '4.3 min', 'Deployed', '5.3 min'],
+    ['#20', '18 Dec 17:00', '8ff4105', 'manual', '3.6 min', 'Deployed', '4.1 min'],
+    ['#21', '18 Dec 17:12', 'c2aed47', 'git push', '2.3 min', 'Deployed', '2.5 min'],
+    ['#22', '18 Dec 18:50', '1aa0389', 'git push', '2.5 min', 'Deployed', '6.1 min'],
+    ['#23', '18 Dec 18:56', '3a6db82', 'git push', '2.7 min', 'Deployed', '4.1 min'],
+    ['#24', '18 Dec 19:02', 'd71675c', 'git push', '2.4 min', 'Deployed', '2.6 min'],
+    ['#25', '18 Dec 19:28', '6c1fa97', 'git push (PR #1)', '2.5 min', 'Deployed', '3.0 min'],
+    ['#26', '18 Dec 20:24', '9239354', 'git push (PR #2)', '3.3 min', 'Deployed', '4.2 min'],
+    ['#27', '19 Dec 14:24', '913da2c', 'git push (PR #3)', '2.5 min', 'Deployed', '2.8 min'],
+  ], [700, 1350, 1050, 1450, 1000, 2276, 1200]),
+  P('*Lead time is measured from the commit time to the end of the build that deployed it, so it includes up to two minutes of waiting for Jenkins to poll GitHub.', { alignment: AlignmentType.LEFT }),
+  ...table(['DORA metric', 'Measured value', 'How it was measured'], [
+    ['Deployment frequency', '9 production deployments in about 22 hours (18 Dec 16:28 to 19 Dec 14:27 UTC)', 'Successful builds #19–#27; each one ran the deploy stage'],
+    ['Lead time for changes', 'Median 4.1 min (range 2.5–6.1 min)', 'Commit time to the end of the deploying build, for the 9 deployments'],
+    ['Change failure rate', '0 of 9 deployments (0%)', 'No deployment needed a rollback or a hotfix. Build #18 failed at the SonarQube stage before anything was deployed: the gate stopped it, so it is not a change failure'],
+    ['Time to restore service', '23.8 s to roll back (drill)', 'No real incident happened, so this is the rollback drill in Section 6.10, with no failed request'],
+  ], [2000, 3226, 3800]),
+  P('All four values are in the highest band of the DORA classification: deployment on demand, lead time under an hour, a change failure rate under 15% and restore time under an hour. The sample is small, though: one developer, nine deployments and one drill, over two days of active work. The numbers show that the pipeline makes fast, safe delivery possible; they are not a long-term average.'));
 
 // 8 Challenges
 add(H1('8. Challenges and Solutions'),
@@ -682,7 +761,7 @@ add(H1('10. Conclusion and Future Work'),
   P('The project delivers a complete DevSecOps lifecycle for a real 3-tier application. Every layer, from the VPC to the Grafana dashboards, is defined in Git. Every change is verified, security-scanned, tested end to end, and released by an automated rolling update. The running system is monitored at the server, cluster and application levels, and it scales horizontally under load, as the load-test results show.'),
   H2('Future work'),
   B('HTTPS with cert-manager and Let\'s Encrypt on the Ingress, with a domain name.'),
-  B('Alerting through Prometheus Alertmanager (e.g. 5xx rate > 1%, pod restarts, disk > 85%) to email or Slack.'),
+  B('Alert delivery: the alert rules already exist (Section 6.11); adding Prometheus Alertmanager would send them to e-mail or Slack.'),
   B('GitOps with Argo CD, so the cluster pulls its desired state from Git.'),
   B('A three-node control plane, or a managed service (EKS), for control-plane high availability; database backups to S3.'),
   B('Remote Terraform state in S3 with DynamoDB locking for team use.'),
@@ -717,7 +796,9 @@ add(H1('References'),
   P("[24] Elastic, \"Filebeat reference.\" https://www.elastic.co/guide/en/beats/filebeat/current/index.html", { alignment: AlignmentType.LEFT, indent: { left: 567, hanging: 567 }, spacing: { after: 80 } }),
   P("[25] Elastic, \"Logstash reference.\" https://www.elastic.co/guide/en/logstash/current/index.html", { alignment: AlignmentType.LEFT, indent: { left: 567, hanging: 567 }, spacing: { after: 80 } }),
   P("[26] OWASP, \"Server-Side Request Forgery Prevention Cheat Sheet.\" https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html", { alignment: AlignmentType.LEFT, indent: { left: 567, hanging: 567 }, spacing: { after: 80 } }),
-  P("[27] J. Dogan, \"hey: HTTP load generator.\" https://github.com/rakyll/hey", { alignment: AlignmentType.LEFT, indent: { left: 567, hanging: 567 }, spacing: { after: 80 } }));
+  P("[27] J. Dogan, \"hey: HTTP load generator.\" https://github.com/rakyll/hey", { alignment: AlignmentType.LEFT, indent: { left: 567, hanging: 567 }, spacing: { after: 80 } }),
+  P("[28] M. Ibrahim, \"Lecture 7: DevOps + Jenkins Introduction,\" CSC418 DevOps for Cloud Computing, COMSATS University Islamabad.", { alignment: AlignmentType.LEFT, indent: { left: 567, hanging: 567 }, spacing: { after: 80 } }),
+  P("[29] N. Forsgren, J. Humble and G. Kim, Accelerate: The Science of Lean Software and DevOps. Portland, OR: IT Revolution Press, 2018.", { alignment: AlignmentType.LEFT, indent: { left: 567, hanging: 567 }, spacing: { after: 80 } }));
 
 // Appendix
 add(H1('Appendix A — Key Commands'),

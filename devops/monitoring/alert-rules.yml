@@ -1,0 +1,81 @@
+# Prometheus alerting rules for the 4-EC2 deployment, loaded by prometheus.cluster.yml.
+# There is no Alertmanager in this stack: alerts are evaluated every 15 s and shown on the
+# Prometheus Alerts page (and the ALERTS series in Grafana), but not sent anywhere.
+groups:
+  - name: availability
+    rules:
+      # Always firing on purpose: proves the rule pipeline is evaluating. If it ever stops
+      # showing as firing, alert evaluation itself is broken.
+      - alert: Watchdog
+        expr: vector(1)
+        labels: { severity: none }
+        annotations:
+          summary: Alerting pipeline is alive (always firing by design)
+
+      - alert: TargetDown
+        expr: up == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
+          description: Prometheus has not been able to scrape this target for 2 minutes.
+
+      - alert: DeploymentReplicasUnavailable
+        expr: kube_deployment_spec_replicas{namespace="devforge"} != kube_deployment_status_replicas_available{namespace="devforge"}
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Deployment {{ $labels.deployment }} has unavailable replicas"
+          description: Available replicas have not matched the desired count for 10 minutes.
+
+      - alert: PodRestartingOften
+        expr: increase(kube_pod_container_status_restarts_total{namespace="devforge"}[15m]) > 3
+        labels: { severity: warning }
+        annotations:
+          summary: "Pod {{ $labels.pod }} restarted more than 3 times in 15 minutes"
+
+  - name: traffic
+    rules:
+      - alert: IngressHigh5xxRate
+        expr: |
+          sum(rate(nginx_ingress_controller_requests{status=~"5.."}[5m]))
+            / sum(rate(nginx_ingress_controller_requests[5m])) > 0.01
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: More than 1% of requests through the Ingress return 5xx
+
+      - alert: HpaAtMaxReplicas
+        expr: |
+          kube_horizontalpodautoscaler_status_current_replicas{namespace="devforge"}
+            >= kube_horizontalpodautoscaler_spec_max_replicas{namespace="devforge"}
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "HPA {{ $labels.horizontalpodautoscaler }} has been at its maximum for 15 minutes"
+          description: The autoscaler cannot add more pods; the cluster needs more capacity.
+
+  - name: servers
+    rules:
+      - alert: HostHighCpu
+        expr: 100 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100 > 85
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "CPU on {{ $labels.instance }} above 85% for 10 minutes"
+
+      - alert: HostLowMemory
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Less than 10% memory available on {{ $labels.instance }}"
+
+      - alert: HostDiskAlmostFull
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"} < 0.15
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Disk {{ $labels.mountpoint }} on {{ $labels.instance }} is more than 85% full"

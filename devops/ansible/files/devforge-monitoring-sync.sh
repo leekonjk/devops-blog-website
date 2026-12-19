@@ -4,13 +4,13 @@
 # Whatever Jenkins sends, this is the only program that key can run.
 #
 # Input (stdin): a tar of devops/monitoring with exactly
-#   prometheus.cluster.yml  prometheus.yml  logstash.conf  grafana-provisioning/
+#   prometheus.cluster.yml  alert-rules.yml  prometheus.yml  logstash.conf  grafana-provisioning/
 # It validates the bundle, applies it to /opt/devforge-observability and restarts only
 # what changed. An identical bundle (same sha256) is a no-op.
 set -euo pipefail
 
 DIR=/opt/devforge-observability
-ALLOWED="prometheus.cluster.yml prometheus.yml logstash.conf grafana-provisioning"
+ALLOWED="prometheus.cluster.yml alert-rules.yml prometheus.yml logstash.conf grafana-provisioning"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -39,9 +39,10 @@ echo "Validating Grafana dashboards and datasources..."
 find "$WORK/new/grafana-provisioning" -name '*.json' -print0 | xargs -0 -r -n1 python3 -m json.tool >/dev/null
 find "$WORK/new/grafana-provisioning" \( -name '*.yml' -o -name '*.yaml' \) -print0 \
   | xargs -0 -r -n1 python3 -c 'import sys,yaml; yaml.safe_load(open(sys.argv[1]))'
-echo "Validating Prometheus config with promtool..."
+echo "Validating Prometheus config and alert rules with promtool..."
 sudo docker run --rm --entrypoint promtool \
   -v "$WORK/new/prometheus.cluster.yml:/etc/prometheus/prometheus.yml:ro" \
+  -v "$WORK/new/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro" \
   -v "$DIR/targets:/etc/prometheus/targets:ro" \
   -v "$DIR/metrics-token:/etc/prometheus/metrics-token:ro" \
   -v "$DIR/k8s-token:/etc/prometheus/k8s-token:ro" \
@@ -50,11 +51,11 @@ sudo docker run --rm --entrypoint promtool \
 # Work out what changed, then apply
 changed() { ! sudo cmp -s "$WORK/new/$1" "$DIR/$1"; }
 RESTART=""
-changed prometheus.cluster.yml && RESTART="$RESTART obs-prometheus"
+{ changed prometheus.cluster.yml || changed alert-rules.yml; } && RESTART="$RESTART obs-prometheus"
 changed logstash.conf && RESTART="$RESTART obs-logstash"
 sudo diff -rq "$WORK/new/grafana-provisioning" "$DIR/grafana-provisioning" >/dev/null 2>&1 || RESTART="$RESTART obs-grafana"
 
-sudo cp "$WORK/new/prometheus.cluster.yml" "$WORK/new/prometheus.yml" "$WORK/new/logstash.conf" "$DIR/"
+sudo cp "$WORK/new/prometheus.cluster.yml" "$WORK/new/alert-rules.yml" "$WORK/new/prometheus.yml" "$WORK/new/logstash.conf" "$DIR/"
 sudo cp -rT "$WORK/new/grafana-provisioning" "$DIR/grafana-provisioning"
 
 if [ -n "$RESTART" ]; then

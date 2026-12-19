@@ -220,3 +220,67 @@ for i, (sg, insts, rules) in enumerate(cols):
 s.text(40, 900, 'Outbound: all traffic allowed. "admin IP" = the fixed list in terraform.tfvars plus the current IP', 19)
 s.text(40, 928, 'written by devops/scripts/allow-my-ip.sh (admin-ip.auto.tfvars, not in Git).', 19)
 s.save('fig04a-aws-network')
+
+# =========================================================== DevOps lifecycle (infinity loop)
+import math
+DEV, OPS = '#2F6FD0', ORANGE
+s = Svg(600)
+CX, CY, A, SY = 600, 300, 330, 1.45
+P = math.pi
+
+
+def lem(t):
+    d = 1 + math.sin(t) ** 2
+    return CX + A * math.cos(t) / d, CY + SY * A * math.sin(t) * math.cos(t) / d
+
+
+def loop(t0, t1, colour):
+    pts = 'M' + ' L'.join('%.1f,%.1f' % lem(t0 + (t1 - t0) * i / 160) for i in range(161))
+    s.add(f'<path d="{pts}" fill="none" stroke="{colour}" stroke-width="30" stroke-linecap="round" opacity="0.16"/>')
+    s.add(f'<path d="{pts}" fill="none" stroke="{colour}" stroke-width="3" stroke-linecap="round"/>')
+
+
+def head(t, colour):                   # arrowhead pointing along the direction of travel
+    (x0, y0), (x1, y1) = lem(t - 0.01), lem(t + 0.01)
+    a = math.degrees(math.atan2(y1 - y0, x1 - x0))
+    x, y = lem(t)
+    s.add(f'<path d="M-11,-10 L11,0 L-11,10 z" fill="{colour}" transform="translate({x:.1f},{y:.1f}) rotate({a:.1f})"/>')
+
+
+loop(0.5 * P, 1.5 * P, DEV)
+loop(1.5 * P, 2.5 * P, OPS)
+head(1.0 * P, DEV)
+head(2.0 * P, OPS)
+s.text(CX - 0.6 * A, CY + 12, 'DEV', 34, bold=True, anchor='middle', fill=DEV)
+s.text(CX + 0.6 * A, CY + 12, 'OPS', 34, bold=True, anchor='middle', fill=OPS)
+
+# (t, phase, tools, colour, where the tool text goes)
+phases = [
+    (0.68, 'Plan', ['feature branches', 'PR descriptions'], DEV, 'up'),
+    (0.95, 'Code', ['Git · GitHub PRs', 'Conventional', 'Commits'], DEV, 'left'),
+    (1.07, 'Build', ['Jenkins · Docker', 'npm', '11-stage pipeline'], DEV, 'left'),
+    (1.32, 'Test', ['110 unit/API tests', 'Selenium · SonarQube · Trivy'], DEV, 'down'),
+    (1.68, 'Release', ['GHCR images', 'tagged by commit SHA'], OPS, 'up'),
+    (1.93, 'Deploy', ['kubectl rolling', 'update', 'Terraform · Ansible'], OPS, 'right'),
+    (2.07, 'Operate', ['K3s · HPA 2–16', 'NGINX Ingress', 'NetworkPolicy'], OPS, 'right'),
+    (2.32, 'Monitor', ['Prometheus · Grafana', 'Logstash · alert rules'], OPS, 'down'),
+]
+for t, name, tools, col, where in phases:
+    x, y = lem(t * P)
+    w = 22 + 13 * len(name)
+    s.rect(x - w / 2, y - 19, w, 38, col, col, sw=0, rx=19)
+    s.text(x, y + 7, name, 20, bold=True, anchor='middle', fill='#fff')
+    n = len(tools)
+    if where in ('up', 'down'):      # inner phases: text leans away from the crossing
+        anc = 'end' if x < CX else 'start'
+        xs = [x + (w / 2 if x < CX else -w / 2)] * n
+        ys = ([y - 62 - 26 * (n - 1 - i) for i in range(n)] if where == 'up'
+              else [y + 80 + 26 * i for i in range(n)])
+    else:
+        dx = -(w / 2 + 22) if where == 'left' else (w / 2 + 22)
+        xs = [x + dx] * n
+        ys = [y + 7 - 13 * (n - 1) + 26 * i for i in range(n)]
+        anc = 'end' if where == 'left' else 'start'
+    for xx, yy, line in zip(xs, ys, tools):
+        s.text(xx, yy, line, 19, anchor=anc, fill=SQUID)
+s.save('fig05a-devops-lifecycle')
