@@ -109,11 +109,11 @@ const cover = [
   new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 300, after: 200 }, children: [new TextRun({ text: 'DevForge Notes', bold: true, size: 64, color: '1F3A5F' })] }),
   new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 600 }, children: [new TextRun({ text: 'An end-to-end DevSecOps pipeline that builds, scans, tests, deploys, autoscales and monitors a 3-tier web application on AWS with Kubernetes', size: 28 })] }),
   ...table(['Field', 'Details'], [
-    ['Student name(s)', '[Your name / group members]'],
-    ['Roll number(s)', '[Roll no.]'],
-    ['Course', '[DevOps — course code]'],
-    ['Instructor', '[Instructor name]'],
-    ['Department / University', '[Department], COMSATS University Islamabad'],
+    ['Student name', 'Mustafa Riaz'],
+    ['Registration number', 'SP23-BSE-035'],
+    ['Course', 'DevOps for Cloud Computing (CSC418), 3 credit hours'],
+    ['Instructor', 'Muhammad Ibrahim'],
+    ['University', 'COMSATS University Islamabad'],
     ['Submission date', 'December 2026'],
     ['Source code', 'github.com/leekonjk/devops-blog-website'],
   ], [2800, 6226]),
@@ -458,7 +458,7 @@ add(H2('6.7 SonarQube Findings and Remediation'),
   ], [800, 1100, 1300, 5826]),
   P('The failed gate in build #23 was a real finding, not noise: the most security-sensitive part of the backend, the login flow, had no tests. It could have been hidden, because the next unrelated commit would have reset the "new code" window, but it was fixed properly instead. The new tests (`backend/test/auth.test.mjs`) start the real login code and the real Better Auth library behind an HTTP server, on a throw-away SQLite database, with a small in-process mail server that catches the emailed 6-digit codes. They prove that only the owner\'s email can register, that a password alone never yields a session, that codes are single-use and lock after 5 wrong guesses, that both login steps are rate-limited per IP, and that revoking a session needs the CSRF token.'),
   H3('After'),
-  ...fig('fig12-sonarqube-after.png', 'SonarQube Community Build 26.12 after build #24, overall code: Quality Gate Passed, 0 open security, reliability and maintainability issues (all rated A), 0 security hotspots, 60.3% coverage, 0.7% duplication over 4.7k lines.', 'SonarQube → project DevForge 3-Tier Blog → Summary → Overall Code tab (http://184.195.116.92:9000/summary/overall?id=devforge-3tier-blog), full browser width: Passed, A ratings, 0 issues, 60.3% coverage.'));
+  ...fig('fig12-sonarqube-after.png', 'SonarQube Community Build 26.12 projects page after the latest pipeline analysis: Quality Gate Passed, 0 security, reliability and maintainability issues (all rated A), hotspots rated A, 60.3% coverage and 0.7% duplication over 4.7k lines of JavaScript and TypeScript.', 'SonarQube → project DevForge 3-Tier Blog → Summary → Overall Code tab (http://184.195.116.92:9000/summary/overall?id=devforge-3tier-blog), full browser width: Passed, A ratings, 0 issues, 60.3% coverage.'));
 
 add(H2('6.8 Testing (unit, integration, end-to-end and load)'),
   P('Testing is layered as a **test pyramid**: many fast tests at the bottom that run in seconds, a few slower tests on the full stack, and a load test on the live cluster. The lower layers run on every build and any failure stops the pipeline before an image is pushed.'),
@@ -549,7 +549,8 @@ add(H2('6.11 Monitoring (Prometheus & Grafana)'),
   P('Grafana is provisioned **as code**: the Prometheus data source and the dashboards are YAML/JSON files in `devops/monitoring/grafana-provisioning/`, and the pipeline\'s last stage ships them to the server. The main dashboard, **"DevForge: Full-Stack DevOps Observability"**, has rows for Overview, Traffic & Load Balancing, Kubernetes & Autoscaling, and Servers.'),
   ...fig('fig20-grafana-fullstack-overview.png', 'Overview row: website, backend and database UP; 5 published posts; 4 servers up; 0 pod restarts; 0.00% 5xx error rate.'),
   ...fig('fig21-grafana-3tier-overview.png', 'The earlier "DevForge 3-Tier Blog Overview" dashboard: DB up, published vs. draft articles, DB ping latency, backend memory.'),
-  ...fig('fig22-grafana-traffic-under-load.png', 'Traffic & Load Balancing row during the load test: requests/sec by status and p50/p95/p99 latency.', 'Grafana Full-Stack dashboard, "Traffic & Load Balancing" row WHILE a load test is running, with Requests/sec > 0 and the latency graph drawn (not "No data").'));
+  ...fig('fig22-grafana-traffic-under-load.png', 'Full-Stack dashboard during a 3-minute hey load test (50 concurrent clients) on 19 December 2026: frontend CPU rose from about 1% to a peak of 51.3% of requested CPU, just above the 50% HPA target, and the HPA scaled the frontend from 2 to 4 replicas within two minutes.'),
+  ...fig('fig22b-grafana-servers-under-load.png', 'The same test on the server panels: network traffic into the k8s master rose to 1.18 MB/s, the 1-minute load average peaked at 0.53 on the worker and 0.41 on the master, and every disk stayed below 55%.'));
 
 add(H2('6.12 Logging (Filebeat → Logstash)'),
   P('Each backend request produces one structured JSON log line. A **Filebeat DaemonSet** (namespace `logging`) runs on every Kubernetes node, reads the container logs and ships them to **Logstash** on EC2 #4 (port 5044, VPC only). The Logstash pipeline (`devops/monitoring/logstash.conf`) parses the JSON, adds fields, and writes the events to a file and to stdout. Logs therefore survive pod restarts and can be searched in one place.'),
