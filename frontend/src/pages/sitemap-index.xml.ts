@@ -1,7 +1,8 @@
+import { getRuntimeSiteUrl } from '../lib/site-url';
 import type { APIContext } from 'astro';
 
 export async function GET(context: APIContext) {
-  const site = (context.site ?? new URL('https://example.com')).toString().replace(/\/$/, '');
+  const site = getRuntimeSiteUrl(context);
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <sitemap>

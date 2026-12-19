@@ -2,12 +2,14 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/article.css';
 import { AUTHOR_NAME, CONTACT_EMAIL, GITHUB_URL, SITE_TITLE } from '../consts';
+import { getRuntimeSiteBase } from '../lib/site-url';
+const siteBase = getRuntimeSiteBase(Astro.site);
 
 const contactJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'ContactPage',
   name: `Contact ${SITE_TITLE}`,
-  url: new URL('/contact/', Astro.site).toString(),
+  url: new URL('/contact/', siteBase).toString(),
 };
 ---
 

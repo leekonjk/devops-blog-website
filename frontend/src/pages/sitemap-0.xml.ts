@@ -1,6 +1,7 @@
 import type { APIContext } from 'astro';
 import { CATEGORIES } from '../consts';
 import { getPublishedPosts } from '../lib/api';
+import { getRuntimeSiteUrl } from '../lib/site-url';
 
 function escapeXml(str: string): string {
   return String(str)
@@ -22,8 +23,7 @@ function urlEntry(u: SitemapUrl): string {
 }
 
 export async function GET(context: APIContext) {
-  const procEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
-  const site = (procEnv?.SITE_URL || context.site?.toString() || 'http://localhost:4321').replace(/\/$/, '');
+  const site = getRuntimeSiteUrl(context);
   const posts = await getPublishedPosts();
 
   const staticPaths = [

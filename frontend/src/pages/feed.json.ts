@@ -1,9 +1,10 @@
+import { getRuntimeSiteUrl } from '../lib/site-url';
 import type { APIContext } from 'astro';
 import { AUTHOR_NAME, CATEGORIES, SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 import { getPostCover, getPublishedPosts } from '../lib/api';
 
 export async function GET(context: APIContext) {
-  const site = (context.site ?? new URL('https://example.com')).toString().replace(/\/$/, '');
+  const site = getRuntimeSiteUrl(context);
   const posts = await getPublishedPosts();
 
   const feed = {

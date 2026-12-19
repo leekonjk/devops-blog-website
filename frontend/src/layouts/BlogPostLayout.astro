@@ -9,6 +9,8 @@ import RelatedPosts from '../components/RelatedPosts.astro';
 import { AUTHOR_NAME, AUTHOR_ROLE, CATEGORIES, GITHUB_URL, SITE_TITLE } from '../consts';
 import { formatDate, slugifyTag, type BlogPost } from '../lib/api';
 import type { MarkdownHeading } from '../lib/markdown';
+import { getRuntimeSiteBase } from '../lib/site-url';
+const siteBase = getRuntimeSiteBase(Astro.site);
 
 interface Props {
   post: BlogPost;
@@ -29,11 +31,11 @@ const {
   hasAffiliateLinks,
 } = post.data;
 
-const canonicalURL = new URL(Astro.url.pathname, Astro.site).toString();
-const siteRoot = new URL('/', Astro.site).toString();
-const aboutURL = new URL('/about/', Astro.site).toString();
-const categoryURL = new URL(`/category/${category}/`, Astro.site).toString();
-const imageURL = new URL(heroImage ?? '/og-default.png', Astro.site).toString();
+const canonicalURL = new URL(Astro.url.pathname, siteBase).toString();
+const siteRoot = new URL('/', siteBase).toString();
+const aboutURL = new URL('/about/', siteBase).toString();
+const categoryURL = new URL(`/category/${category}/`, siteBase).toString();
+const imageURL = new URL(heroImage ?? '/og-default.png', siteBase).toString();
 const categoryInfo = CATEGORIES[category];
 const wordCount = post.data.wordCount || (post.body ? post.body.trim().split(/\s+/).filter(Boolean).length : 0);
 
