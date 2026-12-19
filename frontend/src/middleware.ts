@@ -1,4 +1,5 @@
 import { defineMiddleware } from 'astro:middleware';
+import { FEED_VARY, wantsFeedHtmlView } from './lib/feed-view';
 
 const IMMUTABLE_PREFIXES = ['/_astro/', '/fonts/', '/images/'];
 const PRIVATE_PREFIXES = ['/studio', '/api', '/subscribe'];
@@ -30,7 +31,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const method = context.request.method.toUpperCase();
   const acceptEnc = context.request.headers.get('accept-encoding') || '';
   const wantsGzip = acceptEnc.includes('gzip');
-  const cacheKey = `${pathname}${context.url.search}`;
+  // /rss.xml answers browsers with HTML and feed readers with XML: cache them separately
+  const feedHtml = pathname === '/rss.xml' && wantsFeedHtmlView(context.request, context.url);
+  const cacheKey = `${pathname}${context.url.search}${feedHtml ? '#html' : ''}`;
+  const varyHeader = pathname === '/rss.xml' ? FEED_VARY : 'Accept-Encoding';
 
   // Invalidate micro-cache immediately on Studio post writes
   if (pathname.startsWith('/api/posts') && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
@@ -47,7 +51,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       const h = new Headers(hit.headers);
       if (wantsGzip && hit.gzipBody) {
         h.set('Content-Encoding', 'gzip');
-        h.set('Vary', 'Accept-Encoding');
+        h.set('Vary', varyHeader);
         h.set('Content-Length', String(hit.gzipBody.byteLength));
         return new Response(new Uint8Array(hit.gzipBody), { status: hit.status, headers: h });
       }
@@ -129,7 +133,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
     if (wantsGzip && gzBytes) {
       headers.set('Content-Encoding', 'gzip');
-      headers.set('Vary', 'Accept-Encoding');
+      headers.set('Vary', varyHeader);
       headers.set('Content-Length', String(gzBytes.byteLength));
       return new Response(new Uint8Array(gzBytes), { status: response.status, headers });
     }
