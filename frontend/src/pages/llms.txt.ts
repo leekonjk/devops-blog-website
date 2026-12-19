@@ -1,10 +1,10 @@
+import { getRuntimeSiteUrl } from '../lib/site-url';
 import type { APIContext } from 'astro';
 import { CATEGORIES, SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 import { getPublishedPosts } from '../lib/api';
 
 export async function GET(context: APIContext) {
-  const procEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
-  const site = (procEnv?.SITE_URL || context.site?.toString() || 'http://localhost:4321').replace(/\/$/, '');
+  const site = getRuntimeSiteUrl(context);
   const posts = await getPublishedPosts();
 
   const lines = [

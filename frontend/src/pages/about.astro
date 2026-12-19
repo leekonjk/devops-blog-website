@@ -2,8 +2,10 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/article.css';
 import { AUTHOR_NAME, AUTHOR_ROLE, GITHUB_URL, SITE_TITLE } from '../consts';
+import { getRuntimeSiteBase } from '../lib/site-url';
+const siteBase = getRuntimeSiteBase(Astro.site);
 
-const aboutUrl = new URL('/about/', Astro.site).toString();
+const aboutUrl = new URL('/about/', siteBase).toString();
 const profileJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'ProfilePage',

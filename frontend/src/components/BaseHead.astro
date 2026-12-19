@@ -2,6 +2,8 @@
 import { SITE_TITLE } from '../consts';
 import fontSans400 from '../assets/fonts/instrument-sans-latin-400-normal.woff2?url';
 import fontSans600 from '../assets/fonts/instrument-sans-latin-600-normal.woff2?url';
+import { getRuntimeSiteBase } from '../lib/site-url';
+const siteBase = getRuntimeSiteBase(Astro.site);
 
 type JsonLdBlock = Record<string, unknown>;
 
@@ -29,8 +31,8 @@ const {
   jsonLd,
 } = Astro.props;
 
-const canonicalURL = new URL(Astro.url.pathname, Astro.site);
-const ogImageURL = new URL(image, Astro.site).toString();
+const canonicalURL = new URL(Astro.url.pathname, siteBase);
+const ogImageURL = new URL(image, siteBase).toString();
 const adsenseClient = import.meta.env.PUBLIC_ADSENSE_CLIENT;
 const loadAdsense = import.meta.env.PROD && Boolean(adsenseClient);
 const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
@@ -56,13 +58,13 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
   rel="alternate"
   type="application/rss+xml"
   title={SITE_TITLE}
-  href={new URL('rss.xml', Astro.site)}
+  href={new URL('rss.xml', siteBase)}
 />
 <link
   rel="alternate"
   type="application/feed+json"
   title={`${SITE_TITLE} JSON Feed`}
-  href={new URL('feed.json', Astro.site)}
+  href={new URL('feed.json', siteBase)}
 />
 
 <title>{title}</title>

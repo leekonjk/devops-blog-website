@@ -1,9 +1,8 @@
+import { getRuntimeSiteUrl } from '../lib/site-url';
 import type { APIContext } from 'astro';
 
 export async function GET(context: APIContext) {
-  const procEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
-  const rawSite = procEnv?.SITE_URL || context.site?.toString() || 'http://localhost:4321';
-  const site = rawSite.replace(/\/$/, '');
+  const site = getRuntimeSiteUrl(context);
 
   // Keep admin/API routes unlisted here; they enforce X-Robots-Tag: noindex, nofollow headers directly
   const lines = [

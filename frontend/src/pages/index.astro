@@ -11,6 +11,8 @@ import {
   SITE_TITLE,
 } from '../consts';
 import { getPublishedPostsPage } from '../lib/api';
+import { getRuntimeSiteBase } from '../lib/site-url';
+const siteBase = getRuntimeSiteBase(Astro.site);
 
 const pageParam = Math.max(1, Number(Astro.url.searchParams.get('page')) || 1);
 const PAGE_SIZE = 10;
@@ -23,8 +25,8 @@ const isFirstPage = pageParam === 1;
 const featuredPosts = isFirstPage ? posts.slice(0, 2) : [];
 const feedPosts = isFirstPage ? (posts.length > 2 ? posts.slice(2) : []) : posts;
 
-const siteRoot = new URL('/', Astro.site).toString();
-const searchTarget = new URL('/search/', Astro.site).toString();
+const siteRoot = new URL('/', siteBase).toString();
+const searchTarget = new URL('/search/', siteBase).toString();
 
 const homeJsonLd = [
   {
@@ -44,12 +46,12 @@ const homeJsonLd = [
     '@type': 'Organization',
     name: SITE_TITLE,
     url: siteRoot,
-    logo: new URL('/og-default.png', Astro.site).toString(),
+    logo: new URL('/og-default.png', siteBase).toString(),
     founder: {
       '@type': 'Person',
       name: AUTHOR_NAME,
       jobTitle: AUTHOR_ROLE,
-      url: new URL('/about/', Astro.site).toString(),
+      url: new URL('/about/', siteBase).toString(),
       sameAs: [GITHUB_URL],
     },
   },
