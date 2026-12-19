@@ -1,0 +1,935 @@
+{
+ "unity-first-sound-startup-lag": {
+  "title": "Where the first-tap freeze came from",
+  "steps": [
+   {
+    "label": "First tap plays a sound",
+    "note": "audio manager builds its lookup lazily",
+    "kind": "problem"
+   },
+   {
+    "label": "All 288 clips load at once",
+    "note": "synchronously, on the main thread"
+   },
+   {
+    "label": "Visible hitch on phones",
+    "note": "one tall frame in the Profiler"
+   },
+   {
+    "label": "Preload behind the splash",
+    "note": "coroutine + Load In Background, menu opens when done",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-crash-safe-json-save": {
+  "title": "Always one complete save on disk",
+  "steps": [
+   {
+    "label": "Write save.json.tmp",
+    "note": "full new copy beside the old one"
+   },
+   {
+    "label": "File.Replace",
+    "note": "tmp becomes save.json, old one becomes .bak"
+   },
+   {
+    "label": "Load save.json",
+    "note": "if it's empty or won't parse..."
+   },
+   {
+    "label": "Fall back to .bak",
+    "note": "never reset progress on a parse error",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-stale-delayed-actions-after-reset": {
+  "title": "How a jump from one ball fired on the next",
+  "steps": [
+   {
+    "label": "Jump scheduled after a delay",
+    "note": "Invoke, coroutine or queued command"
+   },
+   {
+    "label": "Ball ends, field resets",
+    "note": "pending work is not cancelled",
+    "kind": "problem"
+   },
+   {
+    "label": "Stale jump fires next ball",
+    "note": "looks random to testers"
+   },
+   {
+    "label": "Reset clears everything",
+    "note": "stop coroutines, CancelInvoke, clear queue, generation check",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-ik-knees-bending-backwards": {
+  "title": "Why the knee flips, and the two guards",
+  "steps": [
+   {
+    "label": "Foot target near full reach",
+    "note": "leg almost straight"
+   },
+   {
+    "label": "Two IK solutions meet",
+    "note": "knee forward and backward give the same foot",
+    "kind": "problem"
+   },
+   {
+    "label": "Aim knee over the toes",
+    "note": "rotate leg around hip-to-foot axis",
+    "kind": "fix"
+   },
+   {
+    "label": "Clamp knee at 175°",
+    "note": "a slight bend removes the flip point",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-mobile-graphics-look-dull": {
+  "title": "From neon to dull to balanced",
+  "steps": [
+   {
+    "label": "Grass looks neon",
+    "note": "too saturated on phones"
+   },
+   {
+    "label": "Everything turned down",
+    "note": "saturation, brightness down; contrast up",
+    "kind": "problem"
+   },
+   {
+    "label": "Light first",
+    "note": "key light, ambient, exposure up; contrast and vignette down"
+   },
+   {
+    "label": "Then colour",
+    "note": "small positive saturation; grass lighter, not more saturated",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-admob-test-ids-before-release": {
+  "title": "Test ads until the release build",
+  "steps": [
+   {
+    "label": "Develop with sample IDs",
+    "note": "ca-app-pub-3940256099942544/..."
+   },
+   {
+    "label": "One AdConfig class",
+    "note": "every ad unit ID in one place"
+   },
+   {
+    "label": "ADS_LIVE define + live App ID",
+    "note": "release configuration only"
+   },
+   {
+    "label": "Check the AAB manifest",
+    "note": "no sample App ID before upload",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-verify-signed-aab-before-upload": {
+  "title": "Five checks before every upload",
+  "steps": [
+   {
+    "label": "jarsigner -verify",
+    "note": "signed with the upload key, not debug"
+   },
+   {
+    "label": "Package + version code",
+    "note": "bundletool dump manifest"
+   },
+   {
+    "label": "AdMob App ID",
+    "note": "live ID, not Google's sample"
+   },
+   {
+    "label": "Minify unchanged",
+    "note": "then upload, with known issues written down",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-asset-license-audit-before-release": {
+  "title": "License audit before publishing",
+  "steps": [
+   {
+    "label": "Scan for malware and piracy signs",
+    "note": "exe, bat, unknown DLLs, 'cracked' names"
+   },
+   {
+    "label": "Classify every asset folder",
+    "note": "CC0, Unity, Mixamo, paid, unknown"
+   },
+   {
+    "label": "Find proof for paid packs",
+    "note": "My Assets, publisher store, bundles",
+    "kind": "problem"
+   },
+   {
+    "label": "Buy, replace or credit",
+    "note": "record sources in CREDITS.md",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-single-responsibility-refactor": {
+  "title": "Move code to the class that owns the knowledge",
+  "steps": [
+   {
+    "label": "One script, three jobs",
+    "note": "animator + particles + decals",
+    "kind": "problem"
+   },
+   {
+    "label": "Split by ownership",
+    "note": "WeaponEffects; spawn maths into SpawnArea"
+   },
+   {
+    "label": "Re-link scene references",
+    "note": "no Missing (Mono Script)"
+   },
+   {
+    "label": "Same behaviour, clearer code",
+    "note": "bug fixes go in the next change",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-project-folder-structure": {
+  "title": "Reorganize without breaking references",
+  "steps": [
+   {
+    "label": "Own work under _Game",
+    "note": "everything outside came from somewhere else"
+   },
+   {
+    "label": "Vendor packs untouched",
+    "note": "updates re-import at the original path"
+   },
+   {
+    "label": "Scripts by feature",
+    "note": "Player, Input, Enemies, Items..."
+   },
+   {
+    "label": "Move inside Unity only",
+    "note": ".meta GUIDs move with the files",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-ai-test-match-cpu-vs-cpu": {
+  "title": "Measure AI changes instead of guessing",
+  "steps": [
+   {
+    "label": "Menu: AI Test Match",
+    "note": "both teams CPU-controlled"
+   },
+   {
+    "label": "2x speed, 3-minute halves",
+    "note": "stops itself at full time"
+   },
+   {
+    "label": "Stats report",
+    "note": "shots, passes, runs used, block length"
+   },
+   {
+    "label": "Compare before and after",
+    "note": "caught a zero-shot stall",
+    "kind": "fix"
+   }
+  ]
+ },
+ "football-ai-off-ball-support-runs": {
+  "title": "Tactical brain: roles around the ball carrier",
+  "steps": [
+   {
+    "label": "Team wins the ball",
+    "note": "teammates used to stand still",
+    "kind": "problem"
+   },
+   {
+    "label": "Short support",
+    "note": "two players come short at an angle"
+   },
+   {
+    "label": "Run in behind + width",
+    "note": "striker on the last defender, wingers hold width"
+   },
+   {
+    "label": "Overlap when wide",
+    "note": "all distances and cooldowns tunable",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-ui-collapses-on-phone-adb-debug": {
+  "title": "Debug a device-only UI bug without guessing",
+  "steps": [
+   {
+    "label": "Tall thin strip on phone",
+    "note": "fine in the Editor",
+    "kind": "problem"
+   },
+   {
+    "label": "Rule out from the screenshot",
+    "note": "window size, transitions, pop-up"
+   },
+   {
+    "label": "Ask when it appears",
+    "note": "launch, hub, a tap, match start"
+   },
+   {
+    "label": "adb logcat -s Unity",
+    "note": "find the exception; check the build date",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-build-fails-editor-command-timeout": {
+  "title": "How an outside command failed the build",
+  "steps": [
+   {
+    "label": "Build running",
+    "note": "Editor main thread busy"
+   },
+   {
+    "label": "Tool sends a command",
+    "note": "waits, then times out"
+   },
+   {
+    "label": "Timeout logged as error",
+    "note": "Unity fails the build on errors",
+    "kind": "problem"
+   },
+   {
+    "label": "Wait while busy",
+    "note": "check isBuildingPlayer and isCompiling",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-rewarded-ad-fallback-interstitial": {
+  "title": "Ad break decision at match end",
+  "steps": [
+   {
+    "label": "Rewarded ready?",
+    "note": "offer it; player chooses to watch"
+   },
+   {
+    "label": "Else interstitial?",
+    "note": "only if the frequency cap allows"
+   },
+   {
+    "label": "Else continue",
+    "note": "never block the player on an ad"
+   },
+   {
+    "label": "Preload the next ad",
+    "note": "after every break",
+    "kind": "fix"
+   }
+  ]
+ },
+ "nodejs-ssrf-guard-ipv6-bypass": {
+  "title": "SSRF guard: normalize first, then check",
+  "steps": [
+   {
+    "label": "Parse the URL",
+    "note": "http(s) only, no embedded credentials"
+   },
+   {
+    "label": "Normalize the host",
+    "note": "strip [ ] and trailing dots, lowercase"
+   },
+   {
+    "label": "Block names and ranges",
+    "note": "localhost, .internal, private IPv4, IPv6, mapped IPv4"
+   },
+   {
+    "label": "Fetch public hosts only",
+    "note": "DNS rebinding still needs resolve-then-connect",
+    "kind": "fix"
+   }
+  ]
+ },
+ "x-forwarded-for-rate-limit-bypass": {
+  "title": "Which X-Forwarded-For entry to trust",
+  "steps": [
+   {
+    "label": "Client sends a fake XFF",
+    "note": "X-Forwarded-For: 1.2.3.4",
+    "kind": "problem"
+   },
+   {
+    "label": "Ingress appends the real IP",
+    "note": "1.2.3.4, 203.0.113.50"
+   },
+   {
+    "label": "First entry = attacker's choice",
+    "note": "rate limit never triggers"
+   },
+   {
+    "label": "Use the last entry",
+    "note": "the one your own proxy wrote",
+    "kind": "fix"
+   }
+  ]
+ },
+ "nodejs-redos-regex-linear-scan": {
+  "title": "From catastrophic backtracking to one pass",
+  "steps": [
+   {
+    "label": "Nested quantifiers",
+    "note": "repetition inside repetition"
+   },
+   {
+    "label": "Crafted near-match feed",
+    "note": "engine tries every way to match",
+    "kind": "problem"
+   },
+   {
+    "label": "Event loop blocked",
+    "note": "every request waits"
+   },
+   {
+    "label": "Linear scan + size cap",
+    "note": "indexOf and a char loop, each char once",
+    "kind": "fix"
+   }
+  ]
+ },
+ "kubernetes-networkpolicy-database": {
+  "title": "Who may reach Postgres on 5432",
+  "steps": [
+   {
+    "label": "Flat network by default",
+    "note": "any pod could connect to the DB",
+    "kind": "problem"
+   },
+   {
+    "label": "Policy selects blog-database",
+    "note": "everything not allowed is denied"
+   },
+   {
+    "label": "Allow app: blog-backend",
+    "note": "TCP 5432 only"
+   },
+   {
+    "label": "Test from both pods",
+    "note": "frontend BLOCKED, backend OPEN",
+    "kind": "fix"
+   }
+  ]
+ },
+ "ansible-idempotent-kubectl-tasks": {
+  "title": "Shell tasks that are safe to re-run",
+  "steps": [
+   {
+    "label": "Check if it exists",
+    "note": "kubectl get ... || create"
+   },
+   {
+    "label": "Create or patch only if missing",
+    "note": "never regenerate a live secret"
+   },
+   {
+    "label": "Print a marker word",
+    "note": "created / added / exists"
+   },
+   {
+    "label": "changed_when on the marker",
+    "note": "second run reports ~0 changed",
+    "kind": "fix"
+   }
+  ]
+ },
+ "jenkins-kustomize-image-tag-single-rollout": {
+  "title": "One deploy, one rollout",
+  "steps": [
+   {
+    "label": "kubectl kustomize",
+    "note": "render the manifests"
+   },
+   {
+    "label": "sed :latest to :build-N",
+    "note": "full image name in the pattern"
+   },
+   {
+    "label": "kubectl apply once",
+    "note": "pod template changes one time"
+   },
+   {
+    "label": "rollout status --timeout",
+    "note": "fails the stage if pods never get ready",
+    "kind": "fix"
+   }
+  ]
+ },
+ "prometheus-retention-grafana-provisioning": {
+  "title": "Monitoring that survives a rebuild",
+  "steps": [
+   {
+    "label": "Disk only grows",
+    "note": "no retention set",
+    "kind": "problem"
+   },
+   {
+    "label": "30 days or 5 GB",
+    "note": "whichever limit is hit first"
+   },
+   {
+    "label": "Dashboards vanish",
+    "note": "UI edits lived in the container",
+    "kind": "problem"
+   },
+   {
+    "label": "Provision from files",
+    "note": "datasource + dashboard JSON in git",
+    "kind": "fix"
+   }
+  ]
+ },
+ "nodejs-load-test-bot-traffic-hpa": {
+  "title": "Bot-like load test",
+  "steps": [
+   {
+    "label": "Mixed bot routes",
+    "note": "search, categories, rss, a hidden API probe"
+   },
+   {
+    "label": "N workers for N seconds",
+    "note": "built-in fetch, read every body"
+   },
+   {
+    "label": "Report",
+    "note": "RPS, 200/404/429/5xx, p50, p95, max"
+   },
+   {
+    "label": "Exit 1 over error budget",
+    "note": "watch kubectl get hpa -w meanwhile",
+    "kind": "fix"
+   }
+  ]
+ },
+ "terraform-ec2-security-groups-per-role": {
+  "title": "Three audiences, three kinds of rules",
+  "steps": [
+   {
+    "label": "Internet",
+    "note": "80 and 443 on the K3s nodes only"
+   },
+   {
+    "label": "Admin IPs",
+    "note": "SSH, Jenkins, SonarQube, Grafana, Prometheus, 6443"
+   },
+   {
+    "label": "VPC",
+    "note": "node exporter, Logstash 5000, node-to-node"
+   },
+   {
+    "label": "One admin list",
+    "note": "local.admin_cidrs, a description on every rule",
+    "kind": "fix"
+   }
+  ]
+ },
+ "nodejs-json-logs-logstash": {
+  "title": "From console.log to searchable fields",
+  "steps": [
+   {
+    "label": "One JSON line per event",
+    "note": "ts, tier, level, event, fields"
+   },
+   {
+    "label": "Filebeat ships stdout",
+    "note": "to Logstash on 5044"
+   },
+   {
+    "label": "Logstash json filter",
+    "note": "only lines starting with {"
+   },
+   {
+    "label": "Tag status >= 500",
+    "note": "server-error-alert; never log secrets",
+    "kind": "fix"
+   }
+  ]
+ },
+ "github-actions-trivy-action-version-not-found": {
+  "title": "Why the action could not be found",
+  "steps": [
+   {
+    "label": "uses: ...@0.30.0",
+    "note": "workflow fails before any step",
+    "kind": "problem"
+   },
+   {
+    "label": "No ref named 0.30.0",
+    "note": "the tag is v0.30.0"
+   },
+   {
+    "label": "git ls-remote --tags",
+    "note": "look up the exact tag name"
+   },
+   {
+    "label": "Pin the commit SHA",
+    "note": "keep the version in a comment",
+    "kind": "fix"
+   }
+  ]
+ },
+ "astro-api-proxy-stealth-404": {
+  "title": "Who gets through /api/*",
+  "steps": [
+   {
+    "label": "Request to /api/*",
+    "note": "catch-all Astro route"
+   },
+   {
+    "label": "Sign-in POST?",
+    "note": "allowed: no session yet"
+   },
+   {
+    "label": "Session cookies or bearer route?",
+    "note": "forwarded; backend does real auth"
+   },
+   {
+    "label": "Anything else: 404",
+    "note": "same as a page that doesn't exist",
+    "kind": "fix"
+   }
+  ]
+ },
+ "wsl-ssh-pem-permissions-too-open": {
+  "title": "Why ssh ignored the key",
+  "steps": [
+   {
+    "label": "Key on /mnt/c",
+    "note": "NTFS shows every file as 0777",
+    "kind": "problem"
+   },
+   {
+    "label": "chmod has no effect",
+    "note": "no Linux permission metadata"
+   },
+   {
+    "label": "Copy into ~/.ssh",
+    "note": "Linux filesystem; chmod 400 works"
+   },
+   {
+    "label": "Add a Host alias",
+    "note": "ssh blog-node1, reused by Ansible",
+    "kind": "fix"
+   }
+  ]
+ },
+ "jenkins-virustotal-hash-check-stage": {
+  "title": "Hash check without uploading code",
+  "steps": [
+   {
+    "label": "SHA-256 key files",
+    "note": "entry points and built bundle"
+   },
+   {
+    "label": "Print the manifest",
+    "note": "a record of what each build shipped"
+   },
+   {
+    "label": "Look up hashes",
+    "note": "only when the API key exists; 404 is normal"
+   },
+   {
+    "label": "Strict: fail on detections",
+    "note": "other errors still fail the build",
+    "kind": "fix"
+   }
+  ]
+ },
+ "sonarqube-coverage-node-test-lcov": {
+  "title": "Getting coverage into SonarQube",
+  "steps": [
+   {
+    "label": "SonarQube showed 0%",
+    "note": "it never runs your tests",
+    "kind": "problem"
+   },
+   {
+    "label": "node --test lcov reporter",
+    "note": "writes backend/coverage/lcov.info"
+   },
+   {
+    "label": "lcov.reportPaths",
+    "note": "set in sonar-project.properties"
+   },
+   {
+    "label": "SF: paths match sources",
+    "note": "run tests before the scan stage",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-synty-hud-materials-pink-urp": {
+  "title": "Why the Synty HUD materials were pink",
+  "steps": [
+   {
+    "label": "10 materials pink",
+    "note": "HUD and particle FX",
+    "kind": "problem"
+   },
+   {
+    "label": "Shaders come from UI Extensions",
+    "note": "a required package that wasn't installed"
+   },
+   {
+    "label": "Install Unity UI Extensions",
+    "note": "shader GUIDs resolve again",
+    "kind": "fix"
+   },
+   {
+    "label": "One still pink in Project?",
+    "note": "only its cached thumbnail; the material renders fine"
+   }
+  ]
+ },
+ "unity-6-5-getinstanceid-cs0619-ui-extensions": {
+  "title": "From warning to compile error",
+  "steps": [
+   {
+    "label": "Upgrade to Unity 6.5",
+    "note": "6000.5"
+   },
+   {
+    "label": "GetInstanceID obsolete",
+    "note": "error: true, use GetEntityId",
+    "kind": "problem"
+   },
+   {
+    "label": "Package still calls it",
+    "note": "UI Extensions release branch"
+   },
+   {
+    "label": "Pin the fixed commit",
+    "note": "development branch uses GetEntityId behind a version define",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-foot-ik-uneven-terrain-navmesh": {
+  "title": "Foot IK each frame, per foot",
+  "steps": [
+   {
+    "label": "Feet float or clip",
+    "note": "NavMeshAgent moves the root; the walk clip assumes flat ground",
+    "kind": "problem"
+   },
+   {
+    "label": "Raycast down from above the foot",
+    "note": "start 0.5 m up so ground above the foot is found too"
+   },
+   {
+    "label": "SetIKPosition + SetIKRotation",
+    "note": "place the foot on the hit point, tilt it to the normal"
+   },
+   {
+    "label": "Lower the hips",
+    "note": "by the larger drop, never raise them",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-android-half-screen-splash-vulkan": {
+  "title": "Half the screen stuck on the splash",
+  "steps": [
+   {
+    "label": "Landscape game on Vulkan",
+    "note": "Unity 6 default graphics API"
+   },
+   {
+    "label": "Rotation applied in rendering",
+    "note": "surface sized for portrait",
+    "kind": "problem"
+   },
+   {
+    "label": "Only a 1080 px strip redraws",
+    "note": "the rest keeps the old splash"
+   },
+   {
+    "label": "Turn the option off",
+    "note": "Player > Android > Other Settings",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-animation-rigging-hand-snaps-back": {
+  "title": "Why the IK hand kept snapping back",
+  "steps": [
+   {
+    "label": "Move the L_Hand target",
+    "note": "it jumps back every time"
+   },
+   {
+    "label": "Animation Preview is on",
+    "note": "the window re-applies the clip each frame",
+    "kind": "problem"
+   },
+   {
+    "label": "Same cause in Play mode",
+    "note": "rig constraints stay off"
+   },
+   {
+    "label": "Preview off, then position",
+    "note": "always before pressing Play",
+    "kind": "fix"
+   }
+  ]
+ },
+ "unity-football-ai-goalkeeper-throw-in-bugs": {
+  "title": "Football AI bugs: causes and fixes",
+  "steps": [
+   {
+    "label": "Keeper ignores loose balls",
+    "note": "only outfield players were candidates",
+    "kind": "problem"
+   },
+   {
+    "label": "Throw-ins from inside",
+    "note": "trigger 0.45 m in; taker never snapped to the line",
+    "kind": "problem"
+   },
+   {
+    "label": "Players leave the stadium",
+    "note": "chasers followed the ball into the stands",
+    "kind": "problem"
+   },
+   {
+    "label": "Fix each cause",
+    "note": "keeper decides alone, snap to line, stop chasing dead balls",
+    "kind": "fix"
+   }
+  ]
+ },
+ "aws-security-group-home-ip-changed-terraform": {
+  "title": "Why everything timed out at once",
+  "steps": [
+   {
+    "label": "Router restart or VPN",
+    "note": "new public IP"
+   },
+   {
+    "label": "Security group allows old IP",
+    "note": "admin ports locked to a /32",
+    "kind": "problem"
+   },
+   {
+    "label": "Packets silently dropped",
+    "note": "timeout, not connection refused"
+   },
+   {
+    "label": "Update the IP, terraform apply",
+    "note": "one variable for every admin rule",
+    "kind": "fix"
+   }
+  ]
+ },
+ "trivy-critical-cve-npm-node-alpine": {
+  "title": "A CVE in a tool the app never runs",
+  "steps": [
+   {
+    "label": "node:22-alpine base",
+    "note": "ships npm, npx and yarn"
+   },
+   {
+    "label": "npm bundles cross-spawn",
+    "note": "Trivy scans every package in the image",
+    "kind": "problem"
+   },
+   {
+    "label": "Runtime only runs node",
+    "note": "deps installed in another stage"
+   },
+   {
+    "label": "Delete npm, npx, yarn",
+    "note": "in the final stage; scan passes",
+    "kind": "fix"
+   }
+  ]
+ },
+ "ingress-nginx-metrics-empty-grafana": {
+  "title": "Two flags before any metrics appeared",
+  "steps": [
+   {
+    "label": "Grafana panels empty",
+    "note": "during a load test",
+    "kind": "problem"
+   },
+   {
+    "label": "No host in the Ingress",
+    "note": "undefined-host requests not recorded"
+   },
+   {
+    "label": "Metrics off entirely",
+    "note": "v1.12 deploy.yaml lacks --enable-metrics=true"
+   },
+   {
+    "label": "Add both flags",
+    "note": "idempotently, then verify the series",
+    "kind": "fix"
+   }
+  ]
+ },
+ "kubernetes-hpa-fast-scale-up-tuning": {
+  "title": "Making the HPA react in time",
+  "steps": [
+   {
+    "label": "Metrics are 15-30 s old",
+    "note": "real CPU is already higher",
+    "kind": "problem"
+   },
+   {
+    "label": "Lower CPU target",
+    "note": "start scaling earlier"
+   },
+   {
+    "label": "behavior: fast scale-up",
+    "note": "more pods per period, slow scale-down"
+   },
+   {
+    "label": "Smaller memory requests",
+    "note": "so new pods can be scheduled",
+    "kind": "fix"
+   }
+  ]
+ },
+ "jenkins-selenium-grid-econnrefused": {
+  "title": "Started is not ready",
+  "steps": [
+   {
+    "label": "compose up -d returns",
+    "note": "container processes started"
+   },
+   {
+    "label": "Tests hit :4444 at once",
+    "note": "Grid still booting: ECONNREFUSED",
+    "kind": "problem"
+   },
+   {
+    "label": "Port open isn't enough",
+    "note": "no Chrome node registered yet"
+   },
+   {
+    "label": "Poll /status for ready",
+    "note": "every 2 s, up to 2 minutes",
+    "kind": "fix"
+   }
+  ]
+ }
+}

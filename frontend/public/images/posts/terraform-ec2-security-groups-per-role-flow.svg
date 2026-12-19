@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="828" viewBox="0 0 600 828" role="img" aria-label="Three audiences, three kinds of rules">
+  <rect width="600" height="828" rx="14" fill="#131617"/>
+  <path d="M0 60h600M0 120h600M0 180h600M0 240h600M0 300h600M0 360h600M0 420h600M0 480h600M0 540h600M0 600h600M0 660h600M0 720h600M0 780h600M60 0v828M120 0v828M180 0v828M240 0v828M300 0v828M360 0v828M420 0v828M480 0v828M540 0v828" stroke="#ffffff" stroke-opacity="0.05"/>
+  <text x="36" y="46" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="25" font-weight="bold">Three audiences, three kinds of</text>
+  <text x="36" y="78" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="25" font-weight="bold">rules</text>
+  <rect x="36" y="112" width="528" height="128" rx="12" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="58" y="144" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">STEP 1</text>
+  <text x="58" y="178" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">Internet</text>
+  <text x="58" y="214" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">80 and 443 on the K3s nodes only</text>
+  <path d="M84 246v26" stroke="#e0534d" stroke-width="3"/><path d="M76 264l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="280" width="528" height="154" rx="12" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="58" y="312" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">STEP 2</text>
+  <text x="58" y="346" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">Admin IPs</text>
+  <text x="58" y="382" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">SSH, Jenkins, SonarQube, Grafana,</text>
+  <text x="58" y="408" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">Prometheus, 6443</text>
+  <path d="M84 440v26" stroke="#e0534d" stroke-width="3"/><path d="M76 458l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="474" width="528" height="128" rx="12" fill="#1c2022" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="58" y="506" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">STEP 3</text>
+  <text x="58" y="540" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">VPC</text>
+  <text x="58" y="576" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">node exporter, Logstash 5000, node-to-node</text>
+  <path d="M84 608v26" stroke="#e0534d" stroke-width="3"/><path d="M76 626l8 9 8-9" fill="none" stroke="#e0534d" stroke-width="3"/>
+  <rect x="36" y="642" width="528" height="154" rx="12" fill="#1c2022" stroke="#5fb98a" stroke-opacity="1" stroke-width="2"/>
+  <text x="58" y="674" fill="#5fb98a" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="bold" letter-spacing="1.5">FIX</text>
+  <text x="58" y="708" fill="#ece9e2" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="24" font-weight="bold">One admin list</text>
+  <text x="58" y="744" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">local.admin_cidrs, a description on every</text>
+  <text x="58" y="770" fill="#9c988f" font-family="'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace" font-size="19">rule</text>
+</svg>

@@ -4,11 +4,14 @@ description: "EC2 servers up but Jenkins, Grafana and SSH time out? Your home IP
 pubDate: 2026-12-19
 category: cloud-devops
 tags: ["aws", "ec2", "terraform", "security-groups", "devops"]
+heroImage: /images/posts/aws-security-group-home-ip-changed-terraform.png
 hasAffiliateLinks: false
-draft: true
+draft: false
 ---
 
 My DevOps project runs on four EC2 instances created with Terraform: a K3s cluster, Jenkins with SonarQube, and an observability server with Prometheus and Grafana. One morning Jenkins (`:8080`), Grafana (`:3000`) and SSH all **timed out**. The AWS console said all four instances were running, with the same public IPs as the day before. Nothing had been deployed overnight.
+
+![Diagram: Why everything timed out at once — Router restart or VPN, then Security group allows old IP, then Packets silently dropped, then Update the IP, terraform apply](/images/posts/aws-security-group-home-ip-changed-terraform-flow.svg)
 
 ## Root Cause: Your Public IP Changed, the Security Group Didn't
 

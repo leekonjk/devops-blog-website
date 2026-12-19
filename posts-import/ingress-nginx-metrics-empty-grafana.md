@@ -4,13 +4,16 @@ description: "Grafana ingress-nginx request panels stayed empty under load. v1.1
 pubDate: 2026-12-19
 category: cloud-devops
 tags: ["kubernetes", "ingress-nginx", "prometheus", "grafana", "k3s"]
+heroImage: /images/posts/ingress-nginx-metrics-empty-grafana.png
 hasAffiliateLinks: false
-draft: true
+draft: false
 ---
 
 Our K3s cluster runs the blog behind **ingress-nginx**, and a Grafana dashboard was meant to show requests per second, status codes and latency from the Ingress. During a load test with `hey -z 5m -c 200`, the pods' CPU went up, the HPA added replicas, and the request panels stayed completely empty. Prometheus had no `nginx_ingress_controller_requests` series at all.
 
 It took two separate fixes, and the first one alone changed nothing.
+
+![Diagram: Two flags before any metrics appeared — Grafana panels empty, then No host in the Ingress, then Metrics off entirely, then Add both flags](/images/posts/ingress-nginx-metrics-empty-grafana-flow.svg)
 
 ## Problem 1: Requests Without a Hostname Are Dropped
 

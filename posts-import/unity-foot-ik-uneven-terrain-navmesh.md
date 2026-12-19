@@ -4,11 +4,14 @@ description: "Stop NavMesh zombies and players floating or clipping on uneven te
 pubDate: 2026-12-19
 category: unity
 tags: ["unity", "animation", "ik", "navmesh", "csharp"]
+heroImage: /images/posts/unity-foot-ik-uneven-terrain-navmesh.png
 hasAffiliateLinks: false
-draft: true
+draft: false
 ---
 
 My zombies used a `NavMeshAgent` to chase the player across bumpy terrain. The agent kept them on the NavMesh, but their feet didn't follow the ground: one foot floated over a dip while the other sank into a rock. A NavMeshAgent only moves the character's root. The walk animation still assumes flat ground. Foot IK fixes the feet.
+
+![Diagram: Foot IK each frame, per foot — Feet float or clip, then Raycast down from above the foot, then SetIKPosition + SetIKRotation, then Lower the hips](/images/posts/unity-foot-ik-uneven-terrain-navmesh-flow.svg)
 
 ## How Foot IK Works
 

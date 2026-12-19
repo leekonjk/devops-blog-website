@@ -4,8 +4,9 @@ description: "Unity 6.5 turns GetInstanceID() into error CS0619 and breaks the U
 pubDate: 2026-12-19
 category: unity
 tags: ["unity", "unity-6", "csharp", "packages", "ui"]
+heroImage: /images/posts/unity-6-5-getinstanceid-cs0619-ui-extensions.png
 hasAffiliateLinks: false
-draft: true
+draft: false
 ---
 
 After upgrading a mobile project to **Unity 6000.5.2f1**, the Console filled with compile errors from a package I hadn't touched:
@@ -16,6 +17,8 @@ error CS0619: 'Object.GetInstanceID()' is obsolete:
 ```
 
 The errors came from **Unity UI Extensions**, installed from its `#release` branch (v3.0.0). Nothing in my own scripts called `GetInstanceID()`, but one compile error in any package stops the whole project from entering Play mode.
+
+![Diagram: From warning to compile error — Upgrade to Unity 6.5, then GetInstanceID obsolete, then Package still calls it, then Pin the fixed commit](/images/posts/unity-6-5-getinstanceid-cs0619-ui-extensions-flow.svg)
 
 ## Root Cause: A Deprecation Became a Compile Error
 

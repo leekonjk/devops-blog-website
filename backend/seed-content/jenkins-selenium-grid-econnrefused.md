@@ -1,14 +1,17 @@
 ---
-title: "Fix Selenium ECONNREFUSED :4444 in a Jenkins Docker E2E Stage"
+title: "Fix Selenium ECONNREFUSED :4444 in a Jenkins E2E Stage"
 description: "Why a Dockerized Selenium Chrome container says Started but refuses WebDriver sessions in Jenkins, and the readiness poll that makes E2E tests stable."
 pubDate: 2026-12-18
 category: cloud-devops
 tags: ["jenkins", "selenium", "docker", "devops", "ci-cd"]
+heroImage: /images/posts/jenkins-selenium-grid-econnrefused.png
 hasAffiliateLinks: false
 draft: false
 ---
 
 Our Jenkins E2E stage failed with `connect ECONNREFUSED selenium:4444` even though `docker compose up -d` had reported the `selenium` container as **Started** a few seconds earlier. The 3-tier stack (Postgres, API and Astro frontend) was healthy, so the failure was a race between Docker reporting the container as running and Selenium Grid being ready to accept a WebDriver session.
+
+![Diagram: Started is not ready — compose up -d returns, then Tests hit :4444 at once, then Port open isn't enough, then Poll /status for ready](/images/posts/jenkins-selenium-grid-econnrefused-flow.svg)
 
 ## Root Cause
 
@@ -51,6 +54,8 @@ docker run --rm --network "${NET_NAME}" \
 ```
 
 The stage's `post { always { ... } }` block still runs `docker compose down -v`, so a timeout doesn't leave containers or volumes on the Jenkins agent.
+
+The same pipeline scans every image before it is pushed; see [Trivy critical CVEs in npm on node:alpine](/blog/trivy-critical-cve-npm-node-alpine/).
 
 ## FAQ
 

@@ -10,10 +10,10 @@
 //
 //   --live       send the posts to the live website instead of the local database.
 //                Needs LIVE_SITE_URL and POSTS_IMPORT_TOKEN, from the environment or the
-//                repo's git-ignored .env. The live site only ever stores drafts and never
-//                changes a published post; publish them in the Studio.
+//                repo's git-ignored .env. The live site never changes a published post.
 //   --dry-run    validate and report only; nothing is written or sent
-//   --publish    local only: keep each file's own `draft` value (default: import as drafts)
+//   --publish    use each file's own `draft` value, so `draft: false` posts go public
+//                (default: every post imports as a draft)
 //   --overwrite  replace drafts whose slug already exists (default: skip them)
 //
 // Local mode uses the same DB env vars as the server (DATABASE_URL / PG* for Postgres,
@@ -51,10 +51,6 @@ const overwrite = flags.has('--overwrite');
 const unknown = [...flags].filter((f) => !KNOWN_FLAGS.includes(f));
 if (unknown.length) {
   console.error(`Unknown option(s): ${unknown.join(', ')}\n${USAGE}`);
-  process.exit(2);
-}
-if (live && publish) {
-  console.error('--publish cannot be used with --live: the live site only takes drafts. Publish them in the Studio.');
   process.exit(2);
 }
 
@@ -114,7 +110,7 @@ async function sendToLive(cfg, fileName, markdown) {
     res = await fetch(`${cfg.siteUrl}/api/posts/import`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.token}` },
-      body: JSON.stringify({ fileName, markdown, overwrite }),
+      body: JSON.stringify({ fileName, markdown, overwrite, publish }),
       signal: AbortSignal.timeout(20_000),
     });
   } catch (err) {
@@ -160,7 +156,7 @@ async function main() {
   for (const file of files) {
     const name = path.basename(file);
     const markdown = await fs.readFile(file, 'utf8');
-    const { post, errors } = buildPostFromMarkdown(name, markdown, { publish: live ? false : publish });
+    const { post, errors } = buildPostFromMarkdown(name, markdown, { publish });
     if (post?.slug && seen.has(post.slug)) errors.push(`Duplicate slug "${post.slug}" in this import.`);
     if (post?.slug) seen.add(post.slug);
     if (errors.length) {
@@ -173,7 +169,7 @@ async function main() {
     if (live) {
       if (dryRun) {
         counts.created++;
-        console.log(`  OK    ${post.slug}  [valid, SEO ${score}]`);
+        console.log(`  OK    ${post.slug}  [valid, ${post.draft ? 'draft' : 'publish'}, SEO ${score}]`);
         continue;
       }
       const result = await sendToLive(cfg, name, markdown);
@@ -188,7 +184,8 @@ async function main() {
         console.log(`  SKIP  ${post.slug}  (already on the site as a draft; use --overwrite to replace)`);
       } else {
         counts[status === 'updated' ? 'updated' : 'created']++;
-        console.log(`  ${status === 'updated' ? 'UPD ' : 'NEW '}  ${post.slug}  [draft, SEO ${result.data.seoScore ?? score}]`);
+        const state = result.data.draft === false ? 'published' : 'draft';
+        console.log(`  ${status === 'updated' ? 'UPD ' : 'NEW '}  ${post.slug}  [${state}, SEO ${result.data.seoScore ?? score}]`);
       }
       continue;
     }
